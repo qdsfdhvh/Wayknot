@@ -8,7 +8,7 @@ then applied by the real core as a compose recipe (the same recipe the extension
 sends to config.apply).
 """
 from __future__ import annotations
-import argparse, base64, concurrent.futures, json, os, shutil, socket, subprocess, sys, tempfile, time
+import argparse, base64, concurrent.futures, json, os, random, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,24 +108,30 @@ def b64(b): return base64.b64encode(b).decode()
 
 USED_PORTS = set()
 
-def free_port(kind='tcp'):
-    for _ in range(100):
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM if kind == 'udp' else socket.SOCK_STREAM)
-        s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
-        if port not in USED_PORTS:
+# Below the range the system picks from on its own (from 49152 on macOS, 32768
+# on Linux). Ports are handed out long before their scenario runs, and a socket
+# of a scenario running meanwhile must not be able to land on one.
+PORT_RANGE = range(10000, 30000)
+
+def port_is_free(port):
+    for family in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+        with socket.socket(socket.AF_INET, family) as s:
+            try:
+                s.bind(('127.0.0.1', port))
+            except OSError:
+                return False
+    return True
+
+def free_port():
+    for _ in range(1000):
+        port = random.choice(PORT_RANGE)
+        if port not in USED_PORTS and port_is_free(port):
             USED_PORTS.add(port)
             return port
     raise RuntimeError('no free port')
 
 def alloc_ports():
-    ports = {'http': free_port(), 'socks': free_port(), 'dns': free_port(), 'wg': free_port('udp'), 'mixed': free_port(), 'closed': free_port(), 'tailnet': free_port()}
-    # DNS is both TCP and UDP on the same port; make sure TCP is also free.
-    while True:
-        try:
-            t = socket.socket(); t.bind(('127.0.0.1', ports['dns'])); t.close(); break
-        except OSError:
-            ports['dns'] = free_port()
-    return ports
+    return {name: free_port() for name in ('http', 'socks', 'dns', 'wg', 'mixed', 'closed', 'tailnet')}
 
 WG_PRIVATE = b64(bytes([2])*32)
 WG_SERVER_PUBLIC = b64(x25519(1))
