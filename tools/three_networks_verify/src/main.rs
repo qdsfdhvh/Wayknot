@@ -66,6 +66,56 @@ fn b64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
+// ---- diagnostics ---------------------------------------------------------
+/// The core's warnings, among them the rule and group each failed dial went through.
+static WARNINGS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+struct Warnings;
+impl tracing::Subscriber for Warnings {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool { *metadata.level() <= tracing::Level::WARN }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id { tracing::span::Id::from_u64(1) }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        struct Line(String);
+        impl tracing::field::Visit for Line {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                use std::fmt::Write;
+                let _ = write!(self.0, "{}={value:?} ", field.name());
+            }
+        }
+        let mut line = Line(String::new());
+        event.record(&mut line);
+        WARNINGS.lock().unwrap().push(line.0);
+    }
+}
+
+/// What a probe that missed `expect` went through, and whether the same request comes right
+/// 20, 100, 500 and 2000 ms after the failure.
+async fn diagnose(engine: &Arc<Engine>, spec: &Value, mixed: u16, http_port: u16, seen: usize) -> Value {
+    let failed_at = Instant::now();
+    let groups = views_groups(engine, &["PROXY", "auto", "GLOBAL"]);
+    let now = |name: &str| groups[name]["now"].clone();
+    let mut diag = json!({
+        "warnings": WARNINGS.lock().unwrap().iter().skip(seen).take(8).cloned().collect::<Vec<_>>(),
+        "now": {"PROXY": now("PROXY"), "auto": now("auto"), "GLOBAL": now("GLOBAL")},
+        "recovered_ms": Value::Null,
+    });
+    let mut retries = Vec::new();
+    for at in [20, 100, 500, 2000] {
+        tokio::time::sleep(Duration::from_millis(at).saturating_sub(failed_at.elapsed())).await;
+        let started = failed_at.elapsed().as_millis();
+        let v = run_probe(engine, "http", spec, mixed, http_port, 4000).await;
+        let ok = v["body"] == spec["expect"];
+        let auto = views_groups(engine, &["auto"])["auto"]["now"].clone();
+        retries.push(json!({"at_ms": started, "body": v["body"], "error": v["error"], "auto": auto}));
+        if ok && diag["recovered_ms"].is_null() { diag["recovered_ms"] = json!(started); }
+    }
+    diag["retries"] = json!(retries);
+    diag
+}
+
 // ---- fake local servers -------------------------------------------------
 async fn serve_http_direct(port: u16, marker: &'static str) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await.unwrap();
@@ -358,6 +408,7 @@ async fn patch_mode(engine: &Arc<Engine>, mode: &str) {
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
+    tracing::subscriber::set_global_default(Warnings).unwrap();
     let args: Vec<String> = std::env::args().collect();
     if args.len() != 2 { eprintln!("usage: three-networks-verify <scenario.json>"); std::process::exit(2); }
     let scenario: Value = serde_json::from_str(&std::fs::read_to_string(&args[1]).unwrap()).unwrap();
@@ -463,12 +514,29 @@ async fn main() {
             if let Some(settle) = step["settleMs"].as_u64() {
                 tokio::time::sleep(Duration::from_millis(settle)).await;
             }
+            // Every apply starts url-test afresh: `auto` is its first member, the dead one,
+            // until the first health check is back. 5 s is that check's own timeout.
+            if step["awaitAuto"].as_bool() == Some(true) {
+                let begin = Instant::now();
+                step_out["auto_ready_ms"] = Value::Null;
+                while begin.elapsed() < Duration::from_secs(5) {
+                    if views_groups(&engine, &["auto"])["auto"]["now"] == "good" {
+                        step_out["auto_ready_ms"] = json!(begin.elapsed().as_millis());
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
             let probes = step["probes"].as_object().cloned().unwrap_or_default();
             let mut probe_out = serde_json::Map::new();
             for (name, spec) in probes {
                 let kind = spec["type"].as_str().unwrap_or("http");
                 let deadline_ms = spec["timeoutMs"].as_u64().unwrap_or(6000);
-                let v = run_probe(&engine, kind, &spec, mixed_port, http_port, deadline_ms).await;
+                let seen = WARNINGS.lock().unwrap().len();
+                let mut v = run_probe(&engine, kind, &spec, mixed_port, http_port, deadline_ms).await;
+                if let Some(expect) = spec.get("expect") && v["body"] != *expect {
+                    v["diag"] = diagnose(&engine, &spec, mixed_port, http_port, seen).await;
+                }
                 probe_out.insert(name, v);
             }
             // diagnostics

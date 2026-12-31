@@ -265,6 +265,13 @@ DEFAULT_DNS_OVERLAY = {
 def probe_names(*names):
     return {n: PROBES[n] for n in names}
 
+# What the ordinary site answers in each mode when GLOBAL is a dead node.
+SITE_OF = {'rule': 'PROXY-OK', 'global': None, 'direct': 'DIRECT-OK'}
+
+def site_probe(expect):
+    # With `expect`, a miss is explained and retried (diagnose() in main.rs).
+    return {'http_site': {**PROBES['http_site'], 'expect': expect}}
+
 def make_specs():
     specs = []
     def add(name, *, source_kwargs=None, proxy=True, wg=False, ts=False, rest='proxy',
@@ -398,7 +405,8 @@ def make_specs():
             add(f'mode_app_{name}_{profile_mode or "unset"}', proxy=not name.startswith('only'), wg=wg, ts=ts, selection={'GLOBAL': 'bad', 'PROXY': 'good'},
                 source_kwargs={'mode': profile_mode, 'loopback_direct': False},
                 steps=[{'label': f'{i}-{mode}-{kind}', 'app_mode': mode, 'picked': True, **patch,
-                        'probes': probe_names('http_site', *(['http_wg_ip'] if wg else []))}
+                        'probes': {**site_probe('DIRECT-OK' if name.startswith('only') else SITE_OF[mode]),
+                                   **probe_names(*(['http_wg_ip'] if wg else []))}}
                        for i, mode in enumerate(['rule', 'global', 'rule', 'direct', 'rule'])
                        # The start of the VPN also sends config.apply first.
                        for kind, patch in (('picked', {'patch': 'patchBefore' if i else 'patchAfter'}), ('again', {}))])
@@ -408,9 +416,11 @@ def make_specs():
             source_kwargs={'mode': profile_mode, 'loopback_direct': False}, extra_probes=['http_site'])
     # The shortcut's order: config.apply, then config.patch, here without the mark.
     def mode_switch(name, order, profile_mode, wg, ts):
-        add(name, wg=wg, ts=ts, selection={'GLOBAL': 'bad'}, source_kwargs={'mode': profile_mode, 'loopback_direct': False},
+        # PROXY is picked, as in mode_app_*: the probe right after the patch must not
+        # depend on url-test having finished its first check.
+        add(name, wg=wg, ts=ts, selection={'GLOBAL': 'bad', 'PROXY': 'good'}, source_kwargs={'mode': profile_mode, 'loopback_direct': False},
             steps=[{'label': f'{i}-{mode}', 'app_mode': mode, 'patch': 'patchAfter' if i == 0 else order,
-                    'probes': probe_names('http_site')}
+                    'probes': site_probe(SITE_OF[mode])}
                    for i, mode in enumerate(['rule', 'global', 'rule', 'direct', 'rule'])])
     for profile_mode in ('rule', 'global'):
         for name, wg, ts in (('ts', False, True), ('wg', True, False), ('all', True, True)):
@@ -483,13 +493,18 @@ def prepare(specs, swift_bin):
             steps = spec['settle_steps']
             spec['apply_paths'] = spec['apply_paths'][:1] * len(steps)
         spec['resolved_steps'] = steps
+        # Where traffic goes through url-test and its good member is up, probe only once
+        # it has been picked.
+        waits = [st.get('proxy', spec['proxy']) and not st.get('force_good_closed', spec.get('force_good_closed'))
+                 and 'auto_members' not in spec['source_kwargs']
+                 and spec.get('selection', {}).get('PROXY', 'auto') == 'auto' for st in steps]
         scenario_path = d/'scenario.json'
         scenario = {
             'name': name, 'home': str(home), 'ports': ports,
             'startWgPeer': spec['start_wg'], 'tailnet': spec.get('tailnet'),
             'wgOnlyNames': spec.get('wg_only', []),
             'steps': [{'label': st['label'], 'apply': spec['apply_paths'][i],
-                       'settleMs': st.get('settleMs', 0), 'probes': st.get('probes', spec['probes'])}
+                       'awaitAuto': waits[i], 'settleMs': st.get('settleMs', 0), 'probes': st.get('probes', spec['probes'])}
                       for i, st in enumerate(steps)],
         }
         scenario_path.write_text(json.dumps(scenario), encoding='utf-8')
@@ -532,7 +547,8 @@ def summarize(run):
             elif 'reached' in v: mark = 'first=' + str((v.get('first') or ['?'])[0]) + ',reached=' + str((v.get('reached') or ['-'])[0]) + '@' + str((v.get('reached') or ['-',-1])[1]) + 'ms'
             else: mark = 'ok' if v.get('ok') else 'fail'
             bits.append(f"{k}={mark}/{v.get('ms')}ms")
-        lines.append(f"  [{st.get('label')}] apply={st.get('apply_ok')} {st.get('apply_error') or ''} " + ' | '.join(bits))
+        ready = f"auto={st['auto_ready_ms']}ms " if 'auto_ready_ms' in st else ''
+        lines.append(f"  [{st.get('label')}] apply={st.get('apply_ok')} {st.get('apply_error') or ''} {ready}" + ' | '.join(bits))
     return '\n'.join(lines)
 
 def main():
@@ -577,6 +593,9 @@ def main():
         for s in specs:
             r = runs[s['name']]
             check(r['exit'] == 0, f"{s['name']}: process exit {r['exit']}")
+            for st in r.get('result',{}).get('steps',[]):
+                check('auto_ready_ms' not in st or st['auto_ready_ms'] is not None,
+                      f"{s['name']}/{st['label']}: url-test did not pick the good node in 5 s")
         # Direct IP must always work regardless of proxy/WireGuard/Tailscale state.
         for name in ['combo_proxy','combo_wg','combo_ts','combo_proxy_wg','combo_proxy_ts','combo_wg_ts','combo_all','fault_proxy_unreachable','fault_proxy_unreachable_dns_via_proxy','fault_wg_silent','tailscale_unreachable_others_work','runtime_toggle']:
             if name not in runs: continue
@@ -763,16 +782,15 @@ def main():
                          'http_site': 'DIRECT-OK' if 'direct' in name else None}
             for key, body in want.items():
                 check(probe[key].get('body') == body, f"{name}: {key} should give {body}: {probe[key]}")
-        site_of = {'rule': 'PROXY-OK', 'global': None, 'direct': 'DIRECT-OK'}
         for name in [n for n in runs if n.startswith('mode_switch_')]:
             for st in runs[name]['result']['steps']:
                 mode = st['label'].split('-')[1]
-                check(st['probe']['http_site'].get('body') == site_of[mode],
+                check(st['probe']['http_site'].get('body') == SITE_OF[mode],
                       f"{name}/{st['label']}: core mode {st['mode']}, site {st['probe']['http_site']}")
         for name in [n for n in runs if n.startswith('mode_app_')]:
             for st in runs[name]['result']['steps']:
                 mode = st['label'].split('-')[1]
-                check(st['probe']['http_site'].get('body') == ('DIRECT-OK' if '_only_' in name else site_of[mode]),
+                check(st['probe']['http_site'].get('body') == ('DIRECT-OK' if '_only_' in name else SITE_OF[mode]),
                       f"{name}/{st['label']}: core mode {st['mode']}, site {st['probe']['http_site']}")
                 # With WireGuard or Tailscale on, global and direct may be carried by the rules.
                 check(st['mode'] == mode or (not name.startswith('mode_app_proxy') and st['mode'] == 'rule'),
@@ -781,7 +799,7 @@ def main():
                     check(st['probe']['http_wg_ip'].get('body') == 'WG-OK', f"{name}/{st['label']}: WireGuard {st['probe']['http_wg_ip']}")
         for name in [n for n in runs if n.startswith('mode_unpicked_')]:
             st, want = runs[name]['result']['steps'][0], 'global' if name.endswith('global') else 'rule'
-            check(st['mode'] == want and st['probe']['http_site'].get('body') == site_of[want], f"{name}: {st}")
+            check(st['mode'] == want and st['probe']['http_site'].get('body') == SITE_OF[want], f"{name}: {st}")
         if 'mode_patch_before_apply' in runs:
             # Without the mark config.apply brings back the profile's mode.
             st = runs['mode_patch_before_apply']['result']['steps'][2]
