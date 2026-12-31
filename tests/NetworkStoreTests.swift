@@ -39,6 +39,8 @@ final class FakeTunnel: NetworkTunnelControl {
     var applyErrors: [Error] = []
     var patchErrors: [Error] = []
     var operationDelay: UInt64 = 0
+    /// Runs once, in the middle of the next apply.
+    var onApply: (@MainActor () -> Void)?
     var transitioning = false
     var isTransitioning: Bool { transitioning }
     var userInitiatedStop = false
@@ -128,6 +130,10 @@ final class FakeTunnel: NetworkTunnelControl {
         await begin("apply")
         defer { active -= 1 }
         applyCalls += 1
+        if let hook = onApply {
+            onApply = nil
+            hook()
+        }
         if !applyErrors.isEmpty {
             let error = applyErrors.removeFirst()
             if bumpGenerationOnNextApplyError {
@@ -1841,12 +1847,14 @@ struct NetworkStoreTests {
 
         // A failed switch rolls back, but not to a list cleared meanwhile.
         fake.applyErrors = [FakeError(message: "配置校验失败")]
-        fake.operationDelay = 50_000_000
-        let toggle = Task { @MainActor in await store.setEnabled(false, for: .proxy, client: client) }
-        try? await Task.sleep(nanoseconds: 20_000_000)
-        expect(!store.networkOperationQueue.isEmpty, "waiting label is published while an operation runs")
-        store.clearMeshData()
-        let outcome = await toggle.value
+        // Clear from inside the apply: after the snapshot, before the rollback.
+        var labelWhileRunning = false
+        fake.onApply = {
+            labelWhileRunning = !store.networkOperationQueue.isEmpty
+            store.clearMeshData()
+        }
+        let outcome = await store.setEnabled(false, for: .proxy, client: client)
+        expect(labelWhileRunning, "waiting label is published while an operation runs")
         expect(outcome.failureMessage != nil && store.meshStatus == nil,
                "rollback keeps cleared devices cleared")
         await waitFor("waiting label cleared") { store.networkOperationQueue.isEmpty }
