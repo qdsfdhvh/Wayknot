@@ -1,0 +1,66 @@
+Wayknot
+=======
+
+This project is a modified version of the works listed below. It is distributed
+under the GNU General Public License, version 3 or later (see LICENSE).
+
+1. FlClash-iOS-Swift (the original iOS app this project is based on)
+   https://github.com/Sunny-qwe/FlClash-iOS-Swift
+   Author: Sunny-qwe
+   License: no license file or license declaration was found in that
+   repository (checked 2026-12-31).
+
+2. Concord (proxy core, linked into the app; patched by patches/)
+   https://github.com/concord-net/concord
+   (also reachable as https://github.com/chen08209/concord)
+   License: GPL-3.0-or-later
+
+3. FlClash
+   https://github.com/concord-net/FlClash
+   (also reachable as https://github.com/chen08209/FlClash)
+   License: GPL-3.0
+
+This project has modified the above works.
+
+Bundled data files (ConcordiOS/Resources/Geo)
+---------------------------------------------
+
+All three are release files of https://github.com/MetaCubeX/meta-rules-dat
+(repository license: GPL-3.0), under the upstream terms below.
+
+This product includes GeoLite2 data created by MaxMind, available from
+https://www.maxmind.com
+Use of GeoLite2 data is also subject to the GeoLite2 End User License
+Agreement: https://www.maxmind.com/en/geolite2/eula
+
+geoip.metadb
+   Source: https://github.com/Loyalsoldier/geoip (built from MaxMind
+   GeoLite2 Country data, with modifications and additions)
+   License: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+
+GeoLite2-ASN.mmdb
+   Source: https://github.com/xishang0128/geoip (MaxMind GeoLite2 ASN)
+   License: CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+
+geosite.dat
+   Source: https://github.com/v2fly/domain-list-community, extended by
+   meta-rules-dat with further lists named in its README
+   License: GPL-3.0 (meta-rules-dat); domain-list-community is MIT:
+
+   Copyright (c) 2018-2019 V2Ray
+
+   Permission is hereby granted, free of charge, to any person obtaining a
+   copy of this software and associated documentation files (the "Software"),
+   to deal in the Software without restriction, including without limitation
+   the rights to use, copy, modify, merge, publish, distribute, sublicense,
+   and/or sell copies of the Software, and to permit persons to whom the
+   Software is furnished to do so, subject to the following conditions:
+   The above copyright notice and this permission notice shall be included
+   in all copies or substantial portions of the Software.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.

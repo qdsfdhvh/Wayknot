@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Network Extension: required for NEPacketTunnelProvider. The
+	     provisioning profile must contain packet-tunnel-provider. -->
+	<key>com.apple.developer.networking.networkextension</key>
+	<array>
+		<string>packet-tunnel-provider</string>
+	</array>
+	<!-- SSID direct override: the extension reads the current Wi-Fi SSID
+	     (NEHotspotNetwork) in SsidDirectController to enforce direct SSIDs
+	     without the app running. The provisioning profile must include
+	     wifi-info. -->
+	<key>com.apple.developer.networking.wifi-info</key>
+	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.qdsfdhvh.wayknot</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,27 @@
+[package]
+name = "wireguard-core-verify"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+concord-config = { path = "__UPSTREAM_ROOT__/crates/config" }
+concord-engine = { path = "__UPSTREAM_ROOT__/crates/engine", default-features = false }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
+
+[patch.crates-io]
+cpufeatures = { path = "__UPSTREAM_ROOT__/vendor/cpufeatures" }
+gotatun = { path = "__UPSTREAM_ROOT__/vendor/gotatun" }
+h3 = { path = "__UPSTREAM_ROOT__/vendor/h3" }
+h3-quinn = { path = "__UPSTREAM_ROOT__/vendor/h3-quinn" }
+boring = { path = "__UPSTREAM_ROOT__/vendor/boring" }
+h2 = { path = "__UPSTREAM_ROOT__/vendor/h2" }
+tun-rs = { path = "__UPSTREAM_ROOT__/vendor/tun-rs" }
+quinn = { path = "__UPSTREAM_ROOT__/vendor/quinn" }
+quinn-proto = { path = "__UPSTREAM_ROOT__/vendor/quinn-proto" }
+shadowsocks = { path = "__UPSTREAM_ROOT__/vendor/shadowsocks" }
+mio = { path = "__UPSTREAM_ROOT__/vendor/mio" }
+tokio = { path = "__UPSTREAM_ROOT__/vendor/tokio" }
+nix = { path = "__UPSTREAM_ROOT__/vendor/nix-0.31.3-ios" }
+rustls = { path = "__UPSTREAM_ROOT__/vendor/rustls" }

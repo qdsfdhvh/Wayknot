@@ -1,0 +1,100 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wayknot uses the camera to scan QR codes for subscriptions, nodes and WireGuard configs."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wayknot 使用相机扫描订阅、节点和 WireGuard 配置的二维码。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブスクリプション、ノード、WireGuard 設定の QR コードを読み取るためにカメラを使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구독, 노드 및 WireGuard 설정의 QR 코드를 스캔하기 위해 카메라를 사용합니다."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wayknot usa la cámara para escanear códigos QR de suscripciones, nodos y configuraciones de WireGuard."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wayknot utilise l’appareil photo pour scanner les codes QR d’abonnements, de nœuds et de configurations WireGuard."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wayknot использует камеру для сканирования QR-кодов подписок, узлов и конфигураций WireGuard."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-Demand reads the current Wi-Fi name (SSID) to go direct or disconnect the VPN on the Wi-Fi networks you choose. It is only used to recognize the Wi-Fi network; your location is never uploaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按需连接需要读取当前 Wi-Fi 名称（SSID），以便在指定 Wi-Fi 下切换直连或断开 VPN；仅用于识别 Wi-Fi，不会上传位置信息。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンデマンド接続は、指定した Wi-Fi で直接接続への切り替えや VPN の切断を行うため、現在の Wi-Fi 名（SSID）を読み取ります。Wi-Fi の識別にのみ使用し、位置情報は送信しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주문형 연결은 지정한 Wi-Fi에서 직접 연결로 전환하거나 VPN을 끊기 위해 현재 Wi-Fi 이름(SSID)을 읽습니다. Wi-Fi 식별에만 사용하며 위치 정보는 업로드하지 않습니다."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La conexión bajo demanda lee el nombre de la red Wi-Fi actual (SSID) para usar conexión directa o desconectar la VPN en las redes que elijas. Solo sirve para reconocer la red; tu ubicación nunca se envía."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La connexion à la demande lit le nom du réseau Wi-Fi actuel (SSID) pour passer en direct ou couper le VPN sur les réseaux choisis. Il sert uniquement à reconnaître le réseau ; votre position n’est jamais envoyée."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение по требованию читает имя текущей сети Wi-Fi (SSID), чтобы переходить на прямое соединение или отключать VPN в выбранных сетях. Оно нужно только для распознавания сети; геопозиция не отправляется."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

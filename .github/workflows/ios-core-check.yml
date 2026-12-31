@@ -1,0 +1,197 @@
+# Concord iOS — core staticlib check (NEW; does not replace ios.yml)
+#
+# Reproduces the full core build from scratch on a macOS runner:
+#   1. check out this scaffold repo,
+#   2. check out upstream concord-net/concord at the PINNED commit below
+#      into ./upstream (never a moving branch — the patches in patches/
+#      are diffs against exactly this commit),
+#   3. apply patches/ in order (01 bins/ios, 02 packet channel,
+#      03 tun wrap fix),
+#   4. build the FULL Concord dylib for aarch64-apple-ios — no
+#      feature trimming: bins/ios depends on the same workspace crates as
+#      bins/android with default features on (engine default `mitm`,
+#      mitm default `script`). If BoringSSL / aws-lc-sys / rquickjs
+#      cannot build for the iphoneos SDK, this job FAILS LOUDLY; that is
+#      the intended first gate, not something to work around by trimming.
+#   5. verify the dylib + framework exist and the dylib is arm64,
+#   6. archive the Xcode app (unsigned) with the framework linked.
+#
+# ASSUMPTION (app-link step): the dylib is exposed at
+#   upstream/target/aarch64-apple-ios/release/libconcord_ios.dylib
+# and is packaged as build/Frameworks/ConcordCore.framework and
+# linked via FRAMEWORK_SEARCH_PATHS / -framework ConcordCore.
+# The Swift-side pbxproj wiring must ALSO link both
+# ConcordCore.framework and the wrapper libconcord_ios_ffi.a into the
+# PacketTunnel target (OTHER_LDFLAGS -framework ConcordCore -lconcord_ios_ffi);
+# until that wiring lands, the archive step below is the part most
+# likely to fail — the dylib-build steps above it are the gate that
+# matters first. The wrapper .a is built in the "Build Rust FFI wrapper"
+# step so both search paths exist at archive time.
+#
+# This workflow has NOT been run yet: no Xcode / Apple SDK exists on the
+# Linux VM where it was written. The first green run on macos-latest is
+# the proof that the iOS staticlib build works at all.
+name: iOS core check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'rust/concord-ios-ffi/**'
+      - '.github/workflows/ios-core-check.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'rust/concord-ios-ffi/**'
+      - '.github/workflows/ios-core-check.yml'
+  workflow_dispatch:
+
+env:
+  UPSTREAM_REPO: concord-net/concord
+  # Pinned upstream commit the patches in patches/ are diffs against.
+  # Change this ONLY together with regenerating patches/ (see
+  # patches/README.md); never point it at a branch.
+  UPSTREAM_REF: 01235aaff4deb4d4e4bd8050a25cc50272c86c8c
+  XCODE_PROJECT: ConcordiOS.xcodeproj
+  APP_SCHEME: ConcordiOS
+  DYLIB: upstream/target/aarch64-apple-ios/release/libconcord_ios.dylib
+  FRAMEWORK_DIR: build/Frameworks
+  FFI_LIB_DIR: rust/concord-ios-ffi/target/aarch64-apple-ios/release
+
+jobs:
+  ios-core:
+    name: Build Concord staticlib + unsigned IPA
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout scaffold repo
+        uses: actions/checkout@v4
+
+      - name: Verify Swift feature behavior
+        run: |
+          python3 tools/test_core_features.py
+          python3 tools/test_unified_delay.py
+
+      - name: Checkout upstream Concord at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: ${{ env.UPSTREAM_REF }}
+          path: upstream
+
+      - name: Apply patches in order
+        run: |
+          cd upstream
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "${{ env.UPSTREAM_REF }}" || {
+            echo "upstream checkout is not at the pinned commit; patches are diffs against ${{ env.UPSTREAM_REF }}"
+            exit 1
+          }
+          for p in ../patches/*.patch; do
+            echo "=== applying $p ==="
+            git apply "$p" || exit 1
+          done
+          git status --short
+
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Install Rust targets for iOS
+        run: |
+          rustup target add aarch64-apple-ios
+          rustc --version
+          cargo --version
+
+      - name: Setup Go 1.27.3 (Tailscale library toolchain)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+
+      - name: Build Tailscale Go archive for iOS
+        run: bash tools/build-tsnet-ios.sh
+
+      - name: Build Concord dylib (full workspace, no trimming)
+        working-directory: upstream
+        run: |
+          # Upstream pins its toolchain (rust-toolchain.toml, channel
+          # 1.100.0) and that toolchain does NOT list aarch64-apple-ios
+          # among its targets, so entering upstream/ switches rustup to
+          # 1.100.0 and the target installed for the default toolchain
+          # does not apply. Install it for the pinned toolchain here.
+          rustup target add aarch64-apple-ios
+          # Fails loudly if BoringSSL / aws-lc-sys / rquickjs cannot
+          # build for the iphoneos SDK — that failure is the gate.
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios="--sysroot=$(xcrun --sdk iphoneos --show-sdk-path) --target=arm64-apple-ios"
+          # A cdylib is linked standalone (unlike the old staticlib,
+          # whose undefined symbols were resolved later by Xcode), so
+          # ___chkstk_darwin (needed by quickjs/boringssl) must come
+          # from compiler-rt explicitly.
+          CLANG_RT="$(find "$(dirname "$(xcrun -f clang)")/../lib/clang" -name 'libclang_rt.ios.a' -print -quit)"
+          test -n "$CLANG_RT" || { echo "libclang_rt.ios.a not found"; exit 1; }
+          export RUSTFLAGS="-C link-arg=$CLANG_RT -C link-arg=-framework -C link-arg=CoreFoundation -C link-arg=-framework -C link-arg=Security"
+          cargo build --release --target aarch64-apple-ios -p concord-ios
+      - name: Package ConcordCore.framework
+        run: bash tools/package-framework.sh
+
+      - name: Verify dylib and framework
+        run: |
+          test -f "$DYLIB" || { echo "missing $DYLIB"; exit 1; }
+          ls -lh "$DYLIB"
+          lipo -info "$DYLIB"
+          lipo -info "$DYLIB" | grep -q "arm64" || {
+            echo "libconcord_ios.dylib does not contain arm64"
+            exit 1
+          }
+
+                test -d build/Frameworks/ConcordCore.framework || { echo "missing ConcordCore.framework"; exit 1; }
+          ls -lh build/Frameworks/ConcordCore.framework
+      - name: Upload ConcordCore framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConcordCore-framework
+          path: build/Frameworks/ConcordCore.framework
+          retention-days: 7
+
+      - name: Build Rust FFI wrapper
+        working-directory: rust/concord-ios-ffi
+        run: cargo build --release --target aarch64-apple-ios
+
+      - name: Archive (unsigned) with framework linked
+        run: |
+          # See the header comment: the framework is linked via the
+          # command-line search path / -framework flag below. The pbxproj must
+          # also link ConcordCore.framework + libconcord_ios_ffi.a into the
+          # PacketTunnel target; if the archive fails with undefined
+          # symbols for concord_start / concord_ios_*, that wiring is
+          # what is missing — not the dylib build above.
+          # NOTE on quoting: `\$(inherited)` must reach xcodebuild
+          # literally (it expands the setting itself); an unescaped
+          # `$(inherited)` would make bash run `inherited` as a command.
+          xcodebuild -project "$XCODE_PROJECT" \
+            -scheme "$APP_SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath build/ConcordiOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            "LIBRARY_SEARCH_PATHS=\$(inherited) $PWD/$FFI_LIB_DIR" \
+          "FRAMEWORK_SEARCH_PATHS=\$(inherited) $PWD/$FRAMEWORK_DIR" \
+            "OTHER_LDFLAGS=\$(inherited) -framework ConcordCore -lconcord_ios_ffi -lsqlite3" \
+            archive
+
+      - name: Export unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/ConcordiOS.xcarchive/Products/Applications/ConcordiOS.app build/Payload/
+          cd build && zip -r ConcordiOS-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConcordiOS-unsigned-core-check
+          path: build/ConcordiOS-unsigned.ipa
+          retention-days: 7

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background"><rect x="0" y="0" width="1024" height="1024" fill="#efe8d9"/></g>
+  <g id="mark">
+    <g fill="none" stroke-linecap="round">
+    <path d="M224 -160 V400 C224 560 360 610 460 690" fill="none" stroke="#17181c" stroke-width="136" stroke-linecap="round"/>
+    <path d="M800 -160 V400 C800 560 664 610 564 690" fill="none" stroke="#17181c" stroke-width="136" stroke-linecap="round"/>
+    <path d="M416 -160 V380 C416 520 470 540 492 660" fill="none" stroke="#17181c" stroke-width="136" stroke-linecap="round"/>
+    <path d="M608 -160 V380 C608 520 554 540 532 660" fill="none" stroke="#17181c" stroke-width="136" stroke-linecap="round"/>
+    </g>
+    <path d="M512 520 C548 520 566 564 584 606 C604 650 624 686 634 724 C638 742 638 752 638 766 L638 1230 L386 1230 L386 766 C386 752 386 742 390 724 C400 686 420 650 440 606 C458 564 476 520 512 520 Z" fill="#17181c"/>
+    <g fill="none" stroke-linecap="round">
+    <path d="M224 -160 V400 C224 560 360 610 460 690" fill="none" stroke="#fbf8f0" stroke-width="80" stroke-linecap="round"/>
+    <path d="M800 -160 V400 C800 560 664 610 564 690" fill="none" stroke="#fbf8f0" stroke-width="80" stroke-linecap="round"/>
+    <path d="M416 -160 V380 C416 520 470 540 492 660" fill="none" stroke="#fbf8f0" stroke-width="80" stroke-linecap="round"/>
+    <path d="M608 -160 V380 C608 520 554 540 532 660" fill="none" stroke="#fbf8f0" stroke-width="80" stroke-linecap="round"/>
+    </g>
+    <path d="M512 552 C540 552 552 588 568 624 C584 660 600 690 608 726 C610 738 610 748 610 760 L610 1230 L414 1230 L414 760 C414 748 414 738 416 726 C424 690 440 660 456 624 C472 588 484 552 512 552 Z" fill="#fbf8f0"/>
+  </g>
+</svg>

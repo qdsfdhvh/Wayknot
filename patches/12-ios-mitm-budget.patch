@@ -1,0 +1,46 @@
+diff --git a/crates/mitm/src/limits.rs b/crates/mitm/src/limits.rs
+index 1c9ee230..fdf988ca 100644
+--- a/crates/mitm/src/limits.rs
++++ b/crates/mitm/src/limits.rs
+@@ -52,7 +52,23 @@ pub struct Limits {
+ }
+ 
+ impl Limits {
++    pub const fn ios_defaults() -> Self {
++        Limits {
++            max_body_size: 512 << 10,
++            body_buffer: 1 << 20,
++            certificate_cache: 128,
++            max_sessions: 64,
++            script_concurrency: 1,
++            script_memory: 6 << 20,
++            capture_entries: 128,
++            capture_bytes: 7_051_648,
++        }
++    }
++
+     pub const fn defaults() -> Self {
++        if cfg!(target_os = "ios") {
++            return Self::ios_defaults();
++        }
+         let c = DEFAULT_SCRIPT_CONCURRENCY;
+         Limits {
+             max_body_size: DEFAULT_MAX_BODY_SIZE,
+diff --git a/crates/mitm/src/limits_tests.rs b/crates/mitm/src/limits_tests.rs
+index 893fd5a1..9657b3fa 100644
+--- a/crates/mitm/src/limits_tests.rs
++++ b/crates/mitm/src/limits_tests.rs
+@@ -203,3 +203,13 @@ async fn script_pool_checked_add_rejects_usize_max_overflow_and_cancel_head_adva
+     assert_eq!(pool.active_count(), 0);
+     assert_eq!(pool.in_flight_bytes(), 0);
+ }
++
++#[test]
++fn ios_limits_keep_the_extension_budget() {
++    let limits = Limits::ios_defaults();
++    assert_eq!(limits.body_buffer, 1 << 20);
++    assert_eq!(limits.script_memory, 6 << 20);
++    assert_eq!(limits.capture_bytes, 7_051_648);
++    assert_eq!(limits.script_concurrency, 1);
++    assert_eq!(limits.max_sessions, 64);
++}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for xcodebuild -exportArchive. Replace YOUR_TEAM_ID and the two
+  profile names with your own values, and change the bundle identifiers if
+  you changed them in the project. See SIGNING.md.
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>ad-hoc</string>
+	<key>teamID</key>
+	<string>YOUR_TEAM_ID</string>
+	<key>signingStyle</key>
+	<string>manual</string>
+	<key>stripSwiftSymbols</key>
+	<true/>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.qdsfdhvh.wayknot</key>
+		<string>YOUR_APP_PROVISIONING_PROFILE_NAME</string>
+		<key>com.qdsfdhvh.wayknot.packettunnel</key>
+		<string>YOUR_TUNNEL_PROVISIONING_PROFILE_NAME</string>
+	</dict>
+</dict>
+</plist>

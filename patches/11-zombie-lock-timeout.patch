@@ -1,0 +1,16 @@
+diff --git a/crates/api/src/control/config.rs b/crates/api/src/control/config.rs
+index ce7b01a1..3af81249 100644
+--- a/crates/api/src/control/config.rs
++++ b/crates/api/src/control/config.rs
+@@ -364,9 +364,9 @@ impl Control {
+ 
+     pub(super) async fn config_general(&self, _params: Empty) -> Result<GeneralState, ApiError> {
+         self.require_configured()?;
+-        self.engine
+-            .general()
++        tokio::time::timeout(std::time::Duration::from_secs(5), self.engine.general())
+             .await
++            .map_err(|_| ApiError::internal("config.general timed out waiting for engine state"))?
+             .map(convert::general_state)
+             .ok_or_else(|| ApiError::conflict("initialized", "config.apply has not run"))
+     }

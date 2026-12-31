@@ -1,0 +1,97 @@
+name: iOS feature regressions
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  feature-tests:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Swift syntax and Foundation behavior
+        run: |
+          find ConcordiOS PacketTunnel -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
+          swift tools/check_sf_symbols.swift
+          python3 tools/test_core_features.py
+          python3 tools/test_wireguard_import.py
+          python3 tools/test_wireguard_ui.py
+          python3 tools/test_wireguard_home.py
+          python3 tools/test_network_routing.py
+          python3 tools/test_routefix.py
+          python3 tools/test_activity.py
+          python3 tools/test_network_store.py
+          python3 tools/test_usage_grouping.py
+          python3 tools/test_usage_sql.py
+          python3 tools/test_backup_schema.py
+          python3 tools/test_unified_delay.py
+          python3 tools/test_udp_hint.py
+          python3 tools/test_wireguard_perf.py
+          python3 tools/test_network_queue.py
+          python3 tools/test_tunnel_manager.py
+          python3 tools/test_tunnel_lifecycle.py
+          python3 tools/test_wireguard_apply_coordinator.py
+          python3 tools/test_app_memory_fixes.py
+          python3 tools/test_stopfix.py
+          python3 tools/test_tailnet_login.py
+          python3 tools/test_tailnet_devices.py
+          python3 tools/test_tailnet_names.py
+          python3 tools/test_ui_localization.py
+          python3 tools/test_external_link.py
+          python3 tools/test_home_cpu.py
+          python3 tools/test_home_state.py
+          python3 tools/test_log_redaction.py
+          python3 tools/test_network_presentation.py
+          python3 tools/test_wayknot_backup.py
+          python3 tools/test_diagnostics_localization.py
+          python3 tools/test_backup_dns.py
+          python3 tools/test_backup_restore.py
+          python3 tools/test_restore_safety.py
+          python3 tools/test_main_thread_state.py
+          python3 tools/test_lastfix.py
+          python3 tools/test_polish.py
+          python3 tools/test_r2_fixes.py
+          python3 tools/test_local_proxy_groups.py
+      - uses: actions/checkout@v4
+        with:
+          repository: concord-net/concord
+          ref: 01235aaff4deb4d4e4bd8050a25cc50272c86c8c
+          path: upstream
+      - name: Replay pinned core integration
+        run: python3 tools/verify_core_integration.py --upstream upstream
+      - name: Apply core patches for targeted tests
+        working-directory: upstream
+        run: |
+          for patch in ../patches/*.patch; do git apply "$patch"; done
+      - name: Verify WireGuard patches with real core config validation
+        run: python3 tools/test_wireguard_core.py --upstream upstream
+      - name: Extension start and stop, with the core's own limit
+        run: python3 tools/test_tunnel_startstop.py
+      - name: Damaged Geo databases are replaced before the start
+        run: python3 tools/test_geo_seed.py
+      - name: Verify Stash conversion and DNS with the real core
+        run: |
+          python3 tools/test_stash_compat.py --upstream upstream
+          python3 tools/test_dns_policy.py --upstream upstream
+      - name: Run seven proxy/Tailscale/WireGuard combinations through the real core
+        run: python3 tools/test_three_networks.py --upstream upstream
+      - name: Reach a home NAS over WireGuard through the real core
+        run: python3 tools/test_wireguard_home_core.py --upstream upstream
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: upstream/crates/tsnet/go/go.sum
+      - name: Core feature regressions
+        working-directory: upstream
+        run: |
+          cargo test -p concord-controller --lib host_params_preserve_camel_case_and_validate_shape
+          cargo test -p concord-mitm --lib ios_limits_keep_the_extension_budget

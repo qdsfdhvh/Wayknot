@@ -1,0 +1,169 @@
+# Concord iOS — GitHub Actions build
+# Runs on macOS runners because iOS builds need Xcode / iOS SDK.
+# Builds the REAL Concord core: upstream concord-net/concord is checked
+# out at the pinned commit below, patches/ are applied, and the full
+# Concord core is built as a cdylib for aarch64-apple-ios, packaged as ConcordCore.framework, and linked into the app and extension.
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  XCODE_PROJECT: ConcordiOS.xcodeproj
+  APP_SCHEME: ConcordiOS
+  APP_BUNDLE_ID: com.lumen.ios
+  TUNNEL_BUNDLE_ID: com.lumen.ios.PacketTunnel
+  UPSTREAM_REPO: concord-net/concord
+  # Pinned upstream commit the patches in patches/ are diffs against.
+  UPSTREAM_REF: 01235aaff4deb4d4e4bd8050a25cc50272c86c8c
+  CONCORD_PRODUCT_NAME: FlClash
+  DYLIB: upstream/target/aarch64-apple-ios/release/libconcord_ios.dylib
+  FRAMEWORK_DIR: build/Frameworks
+  FFI_LIB_DIR: rust/concord-ios-ffi/target/aarch64-apple-ios/release
+
+jobs:
+  unsigned-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Verify unified-delay RPC encoding
+        run: |
+          python3 tools/test_unified_delay.py
+          python3 tools/test_core_features.py
+
+      - name: Type-check iOS app and extension
+        run: bash tools/typecheck-ios.sh
+
+      - name: Install Rust targets for iOS
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          rustc --version
+          cargo --version
+
+      - name: Checkout upstream Concord at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: ${{ env.UPSTREAM_REF }}
+          path: upstream
+
+      - name: Apply patches in order
+        run: |
+          cd upstream
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "${{ env.UPSTREAM_REF }}" || {
+            echo "upstream checkout is not at the pinned commit; patches are diffs against ${{ env.UPSTREAM_REF }}"
+            exit 1
+          }
+          for p in ../patches/*.patch; do
+            echo "=== applying $p ==="
+            git apply "$p" || exit 1
+          done
+          git status --short
+
+      - name: Cache iOS core build
+        uses: actions/cache@v4
+        with:
+          path: |
+            upstream/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ios-core-${{ runner.os }}-${{ runner.arch }}-${{ env.UPSTREAM_REF }}-${{ hashFiles('patches/*.patch', 'tools/build-tsnet-ios.sh') }}
+
+      - name: Install CA certificates (upstream bundle is empty)
+        working-directory: upstream
+        run: |
+          # The pinned upstream tree ships assets/ca-certificates.crt
+          # empty (see THIRD_PARTY_NOTICES.md); upstream CI fills it
+          # from curl.se before building. Without it the iOS core's
+          # trust store is empty and every TLS handshake fails with
+          # UnknownIssuer (delay test, provider fetches, geo updates).
+          bundle="$RUNNER_TEMP/ca/cacert-2026-09-25.pem"
+          if [ ! -f "$bundle" ]; then
+            mkdir -p "$RUNNER_TEMP/ca"
+            curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/cacert-2026-09-25.pem"
+          fi
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
+          cp "$bundle" assets/ca-certificates.crt
+          ls -la assets/ca-certificates.crt
+
+      - name: Setup Go 1.27.3 (Tailscale library toolchain)
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: upstream/crates/tsnet/go/go.sum
+
+      - name: Build Tailscale Go archive for iOS
+        run: bash tools/build-tsnet-ios.sh
+
+      - name: Build Concord dylib (full workspace, no trimming)
+        working-directory: upstream
+        run: |
+          # Upstream pins its toolchain (rust-toolchain.toml, channel
+          # 1.100.0) without aarch64-apple-ios in its targets; install
+          # the target for the pinned toolchain here (see unsigned job).
+          rustup target add aarch64-apple-ios
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios="--sysroot=$(xcrun --sdk iphoneos --show-sdk-path) --target=arm64-apple-ios"
+          # A cdylib is linked standalone (unlike the old staticlib,
+          # whose undefined symbols were resolved later by Xcode), so
+          # ___chkstk_darwin (needed by quickjs/boringssl) must come
+          # from compiler-rt explicitly.
+          CLANG_RT="$(find "$(dirname "$(xcrun -f clang)")/../lib/clang" -name 'libclang_rt.ios.a' -print -quit)"
+          test -n "$CLANG_RT" || { echo "libclang_rt.ios.a not found"; exit 1; }
+          export RUSTFLAGS="-C link-arg=$CLANG_RT -C link-arg=-framework -C link-arg=CoreFoundation -C link-arg=-framework -C link-arg=Security"
+          cargo build --release --target aarch64-apple-ios -p concord-ios
+      - name: Package ConcordCore.framework
+        run: bash tools/package-framework.sh
+
+      - name: Build Rust FFI wrapper
+        working-directory: rust/concord-ios-ffi
+        run: cargo build --release --target aarch64-apple-ios
+
+      - name: Archive (unsigned)
+        run: |
+          # CODE_SIGNING_ALLOWED=NO alone is not enough: with
+          # CODE_SIGN_STYLE=Automatic Xcode still demands a development
+          # team and fails with "Signing for ... requires a development
+          # team". Force manual signing with no identity for the
+          # unsigned archive.
+          # NOTE on quoting: `\$(inherited)` must reach xcodebuild
+          # literally (it expands the setting itself).
+          xcodebuild -project "$XCODE_PROJECT" \
+            -scheme "$APP_SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath build/ConcordiOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            "LIBRARY_SEARCH_PATHS=\$(inherited) $PWD/$FFI_LIB_DIR" \
+          "FRAMEWORK_SEARCH_PATHS=\$(inherited) $PWD/$FRAMEWORK_DIR" \
+            "OTHER_LDFLAGS=\$(inherited) -framework ConcordCore -lconcord_ios_ffi -lsqlite3" \
+            archive
+
+      - name: Ad-hoc sign with entitlements (for re-signers like SideKite)
+        run: bash tools/adhoc-sign.sh build/ConcordiOS.xcarchive/Products/Applications/ConcordiOS.app
+      - name: Export unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/ConcordiOS.xcarchive/Products/Applications/ConcordiOS.app build/Payload/
+          cd build && zip -r ConcordiOS-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConcordiOS-unsigned
+          path: build/ConcordiOS-unsigned.ipa
+          retention-days: 7

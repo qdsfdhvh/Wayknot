@@ -1,0 +1,14 @@
+[package]
+name = "concord-ios-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "Swift-friendly C ABI wrapper for the patched ConcordCore iOS framework."
+
+[lib]
+name = "concord_ios_ffi"
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+# The core is linked by Xcode as ConcordCore.framework. This wrapper declares
+# its external C symbols; it does not compile a second copy of the Rust core.

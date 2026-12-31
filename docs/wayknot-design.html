@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wayknot 现在的方案</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#17181c;--sub:#5a5e68;--line:#dfe0e5;--soft:#f3f4f6;--mute:#8b8f99;--focus:#1a5fd0;
+--ts:#0a9d7e;--wg:#6a4ce2;--px:#ec6236;--dr:#a3a7b0}
+@media (prefers-color-scheme:dark){:root{--bg:#101114;--ink:#eeeff2;--sub:#a9adb7;--line:#2d2f36;--soft:#1b1d21;--mute:#7c808b;--focus:#7fb0ff;
+--ts:#00a888;--wg:#9887ef;--px:#ea6a45;--dr:#6d717b}}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+p{margin:0 0 12px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+input[type=radio],input[type=checkbox]{accent-color:var(--ink);margin:0;flex:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:4px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.n-ts{--c:var(--ts)}.n-wg{--c:var(--wg)}.n-px{--c:var(--px)}.n-dr,.n-no{--c:var(--dr)}
+.ic{width:18px;height:18px;flex:none;color:var(--c);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.net{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+.hero{max-width:1280px;margin:0 auto;padding:22px 32px 0}
+h1{display:flex;align-items:center;gap:12px;font-size:40px;line-height:1.2;letter-spacing:-.01em;margin:0 0 8px;font-weight:700}
+h1 svg{width:38px;height:38px;flex:none;fill:none;stroke-width:4.4}
+h1 small{margin-left:auto;font-size:13px;font-weight:400;letter-spacing:0;color:var(--sub);white-space:nowrap}
+.lede{max-width:1060px;margin:0 0 14px;font-size:16.5px;line-height:1.65}
+.scenes{display:flex;flex-wrap:wrap;gap:8px 30px}
+.scenes div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.scenes h2{font-size:13px;font-weight:400;color:var(--sub);margin:0 4px 0 0}
+.scenes button{border:1.5px solid var(--line);background:none;border-radius:99px;padding:3px 13px;font-size:14px;line-height:1.6;cursor:pointer}
+.scenes button:hover{border-color:var(--ink)}
+.scenes button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.scenes button:focus-visible{border-radius:99px}
+.verdict{margin:10px 0 6px;font-size:16.5px;font-weight:600;line-height:1.55;min-height:26px}
+
+/* 出口上的控件 */
+.exit{min-width:0}
+.e-head{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:24px}
+.sw{margin-left:auto;position:relative;width:38px;height:22px;flex:none}
+.sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sw i{display:block;height:100%;border-radius:11px;background:var(--bg);border:2px solid var(--mute);pointer-events:none}
+.sw i::after{content:"";position:absolute;left:5px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--mute);transition:transform .15s}
+.sw input:checked+i{background:var(--ink);border-color:var(--ink)}
+.sw input:checked+i::after{background:var(--bg);transform:translateX(16px)}
+.sw input:focus-visible+i{outline:3px solid var(--focus);outline-offset:2px}
+.e-in{margin:0;font-size:12.5px;line-height:18px;color:var(--sub)}
+.e-ctl{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;line-height:24px}
+.e-ctl label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.modes{border:0;margin:0;padding:0;display:flex;align-items:center;gap:2px 9px;min-width:0;font-size:13px;line-height:24px}
+.modes legend{float:left;padding:0;white-space:nowrap}
+.modes label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
+.modes:disabled{color:var(--mute)}
+.modes:disabled label{cursor:default}
+.exit.off .e-head span{color:var(--sub);font-weight:400}
+
+/* 目标 */
+.tg{border:0;background:none;padding:0;text-align:left;cursor:pointer;display:block;line-height:1.35}
+.tg b{display:block;font-size:15px;font-weight:600}
+.tg code{font-size:12px;color:var(--sub)}
+.head b{display:block;font-size:14px;line-height:1.35;word-break:keep-all}
+.head span{display:block;font-size:12px;line-height:1.35;color:var(--sub);overflow-wrap:anywhere}
+.head.ghost b{font-weight:400;color:var(--sub)}
+.head i{font-style:normal}
+
+@media (min-width:1200px){
+.map{position:relative;height:512px}
+.map svg.art{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.exits{position:absolute;right:0;top:0;width:264px}
+.exit{position:absolute;left:0;right:0}
+.tg{position:absolute;left:0;width:178px;transform:translateY(-50%)}
+.tg[aria-pressed=true] b,.tg:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.head{position:absolute;top:2px;transform:translateX(-50%);text-align:center}
+.head i{display:flex;justify-content:center;white-space:nowrap}
+.head i wbr{display:none}
+.mini,.targets .res{display:none}
+}
+path{fill:none;stroke-linecap:round}
+.halo{stroke:var(--bg);stroke-width:12}
+.und{stroke:var(--ink);stroke-width:6.5}
+.run{stroke:var(--c);stroke-width:6.5}
+.und,.run,.wire{transition:stroke .3s,opacity .2s}
+.wire.n-no .run{stroke-dasharray:2 11}
+.alloff .und{stroke:var(--dr)}
+.wire.dim{opacity:.13}
+.hitline{stroke:transparent;stroke-width:13;cursor:pointer;pointer-events:stroke}
+.guide{stroke:var(--mute);stroke-width:1;stroke-dasharray:1 4;opacity:.8}
+.cap{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.cap.ghost{fill:none;stroke:var(--mute);stroke-width:1.75;stroke-dasharray:4 4}
+.end{fill:var(--bg);stroke:var(--c);stroke-width:3.5}
+.end.idle{stroke:var(--line);stroke-width:3}
+.start{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.pin{fill:var(--c);transition:fill .3s}
+
+/* 图下方：选中目标的说明和规则 */
+.under{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px 56px;border-top:1px solid var(--line);margin-top:14px;padding-top:20px}
+.under h3{font-size:16.5px;margin:0 0 8px;line-height:1.5}
+.pick p{font-size:15.5px;margin:0 0 6px}
+.pick .where{font-size:20px;font-weight:600;line-height:1.5;display:flex;flex-wrap:wrap;gap:0 10px;align-items:center}
+.pick .where .ic{width:22px;height:22px}
+.rules{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+.rules td,.rules th{text-align:left;font-weight:400;padding:5px 12px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.rules th{font-size:12.5px;color:var(--sub)}
+.rules td:last-child{white-space:nowrap;color:var(--sub);padding-right:6px}
+.rules td:first-child{padding-left:10px}
+.rules th:first-child{padding-left:10px}
+.rules tr.hit td{background:var(--ink);color:var(--bg)}
+.rules tr.unused td{color:var(--sub)}
+.rule span{white-space:nowrap}
+.modeline{font-size:14px;margin:0 0 6px}
+.small{font-size:14px;color:var(--sub);line-height:1.65}
+
+@media (max-width:1199px){
+.hero{padding:20px 24px 0;max-width:900px}
+h1{font-size:34px;flex-wrap:wrap}
+.map{display:flex;flex-direction:column;margin-top:10px}
+.map svg.art{display:none}
+.under{grid-template-columns:minmax(0,1fr);gap:26px}
+.exits{order:-1;display:grid;grid-template-columns:1fr 1fr;gap:0 36px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+.exit{border-top:1px solid var(--line);padding:9px 0}
+.exit.last{display:none}
+.e-ctl{line-height:28px}.modes{line-height:28px;flex-wrap:wrap}
+.heads{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 126px 4px 194px;align-items:end;text-align:center}
+.head{padding:0 3px}
+.head b{font-size:12.5px;font-weight:600;line-height:1.3}
+.tg{display:grid;grid-template-columns:180px minmax(0,1fr) 112px;gap:0 14px;align-items:center;width:100%;padding:9px 0;border-top:1px solid var(--line)}
+.tg[aria-pressed=true]{background:var(--soft);box-shadow:-10px 0 var(--soft),10px 0 var(--soft)}
+.tg .res{font-size:14px;font-weight:600}
+.mini{position:relative;height:22px;display:block}
+.mini i{position:absolute}
+.mini .a,.mini .z{top:8px;height:6px;border-radius:3px;background:var(--ink)}
+.mini .a{left:0}
+.mini .z{right:0;background:var(--c)}
+.n-no .mini .z{background:radial-gradient(circle,var(--c) 0 2.6px,transparent 3px) 0 50%/10px 6px repeat-x}
+.mini .s{top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
+.mini .s.ghost{border:1.5px dashed var(--mute)}
+.mini .s.here{border-color:var(--c);top:1px;width:20px;height:20px;margin-left:-10px;border-width:5px}
+.n-no .mini .s.past{display:none}
+.mini .s.past{top:8px;width:6px;height:6px;margin-left:-3px;border:0;background:var(--line)}
+}
+@media (max-width:759px){
+.hero{padding:16px 18px 0}h1 small{width:100%;margin:0}
+h1{font-size:30px;gap:10px}h1 svg{width:30px;height:30px}
+.scenes h2{width:100%}
+.exits{grid-template-columns:1fr}
+.heads{margin:0 0 4px}
+.tg{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.tg .mini{grid-column:1/-1;grid-row:2}
+.tg .nm{display:block}
+.rules td,.rules th{padding-right:8px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+/* 正文 */
+.page{max-width:1280px;margin:0 auto;padding:56px 32px 90px;display:grid;grid-template-columns:168px minmax(0,1fr);gap:0 52px}
+main{min-width:0}
+section{padding:0 0 76px;scroll-margin-top:24px}
+section+section{border-top:1px solid var(--line);padding-top:52px}
+section>p,section>ul,.notes{max-width:700px}
+h2{font-size:28px;line-height:1.35;margin:0 0 6px;letter-spacing:-.005em}
+.say1{font-size:18.5px;line-height:1.65;margin-bottom:26px}
+h3{font-size:18px;margin:44px 0 18px;line-height:1.4}
+section ul{margin:20px 0 12px;padding-left:19px}
+section li{margin:5px 0}
+.src{font-size:12.5px;line-height:1.6;color:var(--sub);overflow-wrap:anywhere;margin:14px 0 0}
+.src code{font-size:12px}
+.defs{position:absolute;width:0;height:0}
+
+/* 目录 */
+nav{position:sticky;top:28px;align-self:start;font-size:14px;line-height:1.45}
+nav ol,.track{list-style:none;margin:0;padding:0}
+nav a{display:block;position:relative;padding:7px 0 7px 26px;color:var(--sub);text-decoration:none}
+nav a::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:4px;background:var(--line)}
+nav li:first-child a::before{top:50%}nav li:last-child a::before{bottom:50%}
+nav a::after{content:"";position:absolute;left:2px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2.5px var(--mute)}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{color:var(--ink);font-weight:600}
+nav a[aria-current]::after{left:-1px;width:16px;height:16px;margin-top:-8px;box-shadow:inset 0 0 0 4px var(--ink)}
+nav summary{display:none}
+
+/* 带站点的步骤线 */
+.track{display:flex;margin:8px 0 26px;--c:var(--ink)}
+.track.n-ts{--c:var(--ts)}.track.n-wg{--c:var(--wg)}
+.track li{flex:1 1 0;min-width:0;position:relative;margin:0;padding:34px 18px 0 0;font-size:14px;line-height:1.5}
+.track li::before{content:"";position:absolute;left:0;right:0;top:8px;height:6.5px;background:var(--c)}
+.track li:first-child::before{left:9px}
+.track li:last-child::before{right:auto;width:9px}
+.track li::after{content:"";position:absolute;left:0;top:2px;width:19px;height:19px;border-radius:50%;background:var(--bg);border:3.5px solid var(--c)}
+.track li.ask::after{background:radial-gradient(circle,var(--c) 0 3.6px,var(--bg) 4.2px)}
+.track b{display:block;font-size:15px;line-height:1.45;margin-bottom:2px}
+.track span{color:var(--sub)}
+.track code{font-size:13px}
+.key{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--sub);margin-top:-8px}
+.key i{flex:none;width:15px;height:15px;border-radius:50%;border:3px solid var(--mute);background:radial-gradient(circle,var(--mute) 0 2.4px,transparent 3px)}
+.notes{margin:0}
+.notes dt{font-weight:600;margin-top:14px}
+.notes dd{margin:0}
+
+/* 表格形的图 */
+table{border-collapse:collapse}
+th{text-align:left}
+.grid{width:100%;max-width:960px;font-size:14.5px;line-height:1.45}
+.grid th,.grid td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.grid thead th{font-size:14px;vertical-align:bottom}
+.grid tbody th{font-weight:400}
+.sys td{width:23%}
+.way{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);white-space:nowrap}
+.way svg{width:112px;height:34px;flex:none}
+.way.in{color:var(--ink)}
+.tube{fill:var(--soft);stroke:var(--mute);stroke-width:1.25}
+.thick{stroke:var(--ink);stroke-width:5.5}
+.dots{stroke:var(--mute);stroke-width:4.5;stroke-dasharray:1 8}
+.nets{width:100%;max-width:1000px;font-size:15px;line-height:1.6;table-layout:fixed}
+.nets th,.nets td{padding:11px 22px 11px 0;vertical-align:top;border-bottom:1px solid var(--line)}
+.nets thead td{width:136px;border:0}
+.nets thead th{font-size:17px;border:0;padding-bottom:14px;background:linear-gradient(var(--c),var(--c)) 0 100%/calc(100% - 22px) 6.5px no-repeat}
+.nets tbody th{font-weight:400;font-size:14px;color:var(--sub)}
+
+/* 设置怎么送到核心 */
+.send .track{display:grid;grid-template-columns:3fr 5fr 4fr 2fr}
+.send .track,.back{max-width:1040px}
+.back{margin:0;font-size:14px;line-height:1.5;text-align:center;position:relative;width:calc(8 / 14 * 100% + 2px);margin-left:8px;border:3px solid var(--mute);border-bottom:0;border-radius:18px 18px 0 0;padding:11px 24px;height:50px;color:var(--sub)}
+.back+.track{margin-top:4px}
+.back::after{content:"";position:absolute;left:-8px;bottom:-4px;border:6.5px solid transparent;border-top:9px solid var(--mute);border-bottom:0}
+.files{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
+.files dt{white-space:nowrap}
+.files dd{margin:0;color:var(--sub)}
+.files code{font-size:12.5px;color:var(--ink)}
+
+/* 断不断线 */
+.fate td:nth-child(2){width:264px;white-space:nowrap}
+.fate th{width:38%}
+.fate td:last-child{color:var(--sub);font-size:14px}
+.fate b{font-size:14px;vertical-align:middle}
+.fl{display:inline-flex;width:150px;height:22px;margin-right:14px;align-items:center;vertical-align:middle;position:relative}
+.fl i{height:6.5px;background:var(--ink);border-radius:4px;flex:1}
+.fl.go{gap:0}.fl.go i:first-child{border-radius:4px 0 0 4px}.fl.go i:last-child{border-radius:0 4px 4px 0}
+.fl.re{gap:26px}
+.fl.end i:last-child{flex:none;width:6.5px;height:22px;margin-right:75px}
+.fl.end i:first-child{border-radius:4px 0 0 4px}
+
+/* 时限 */
+.clocks{display:grid;grid-template-columns:3fr 2fr;gap:40px 56px;max-width:1040px}
+.clock{margin:0;min-width:0}
+.clock figcaption{font-weight:600;font-size:16px;margin-bottom:34px}
+.plot{position:relative;padding:4px 0 30px}
+.tick,.wall{position:absolute;top:0;bottom:22px;width:1px;background:var(--line)}
+.tick span{position:absolute;top:100%;left:0;transform:translateX(-50%);font:12px/22px -apple-system,sans-serif;color:var(--sub);font-variant-numeric:tabular-nums}
+.tick:first-of-type span{transform:none}
+.plot .tick:nth-of-type(5) span{transform:translateX(-100%)}
+.wall{width:2px;background:var(--ink);margin-left:-1px;top:-6px;z-index:1}
+.wall span{position:absolute;bottom:100%;left:0;transform:translateX(-50%);white-space:nowrap;font:600 13px/20px -apple-system,"PingFang SC",sans-serif}
+.bar{position:relative;margin-bottom:12px}
+.bar p{position:relative;z-index:2;display:table;margin:0 0 3px;padding-right:6px;background:var(--bg);font-size:14px;line-height:1.5;color:var(--sub)}
+.bar p b{color:var(--ink)}
+.bar div{display:flex;gap:2px;height:11px}
+.bar div i{background:var(--sub);border-radius:0 4px 4px 0;min-width:4px}
+.bar div i.more{background:var(--dr)}
+
+/* 验证 */
+.proof{max-width:1000px;table-layout:fixed}
+.proof thead td{width:160px}
+.proof small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+.proof tbody th,.proof tbody td{vertical-align:top}
+.proof td{font-size:13.5px;line-height:1.5;color:var(--sub);padding-left:34px;position:relative}
+.proof thead th{padding-left:34px}
+.proof .gap{width:140px;border-left:2px dashed var(--mute);border-right:2px dashed var(--mute)}
+.proof thead .gap{border-top:2px dashed var(--mute)}
+.proof tr:last-child .gap{border-bottom:2px dashed var(--mute)}
+.m{display:inline-block;width:17px;height:17px;border-radius:50%;border:2.75px solid var(--ink);box-sizing:border-box}
+.proof .m{position:absolute;left:8px;top:11px}
+.m.full{background:var(--ink)}
+.m.half{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.m.none{border-color:var(--mute);border-width:2px}
+.m.fail{border:0;border-radius:0;background:linear-gradient(45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:13.5px;margin:14px 0 24px;color:var(--sub)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+
+/* 取舍 */
+.fork{display:grid;grid-template-columns:minmax(0,300px) 206px auto;gap:0 14px;align-items:center;padding:4px 0}
+.fork p{margin:0;font-size:15px;line-height:1.5}
+.fork p>span{display:block;font-size:14px;color:var(--sub)}
+.fork svg:not(.ic){width:206px;height:68px}
+.arm{stroke:var(--line);stroke-width:4}
+.arm.yes{stroke:var(--c);stroke-width:6.5}
+.stem{stroke:var(--ink);stroke-width:6.5}
+.fork .to{height:68px;display:flex;flex-direction:column;justify-content:space-between;padding:3px 0}
+.fork .to>span{color:var(--sub)}
+.fork .to>span:not(.yes) .ic{opacity:.45}
+.fork .to>.yes{color:var(--ink);font-weight:600;font-size:15px}
+.track.order{max-width:960px;margin-top:24px}
+.track li.stop::after{width:27px;height:27px;top:-2px;left:-4px;background:var(--ink);box-shadow:0 0 0 4px var(--bg),0 0 0 6.5px var(--ink)}
+
+@media (max-width:1199px){
+.page{display:block;padding:36px 24px 70px;max-width:900px}
+section{scroll-margin-top:60px;padding-bottom:56px}
+section+section{padding-top:40px}
+nav{top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:0 0 28px}
+nav summary{display:flex;align-items:baseline;gap:14px;cursor:pointer;padding:9px 0;font-size:15px;font-weight:600;list-style:none}
+nav summary::-webkit-details-marker{display:none}
+nav summary::before{content:"";align-self:center;width:14px;height:10px;border:solid var(--ink);border-width:2px 0;box-shadow:inset 0 -2px var(--bg),inset 0 -4px var(--ink)}
+nav summary span{font-weight:400;color:var(--sub);font-size:14px}
+nav ol{padding:2px 0 12px}
+}
+@media (max-width:899px){
+.head span{display:none}.head.ghost span{display:block;font-size:12px}
+.clocks{grid-template-columns:minmax(0,1fr)}
+.back{display:none}
+.track,.send .track{display:block}
+.track li{padding:0 0 18px 36px;font-size:14.5px}
+.track li::before,.track li:first-child::before{left:6px;right:auto;width:6.5px;height:auto;top:12px;bottom:-12px}
+.track li:last-child{padding-bottom:0}
+.track li:last-child::before{display:none}
+.track li.stop::after{top:-1px;left:-4px}
+.sys .way{flex-direction:column;align-items:flex-start;gap:0}
+.fate th{width:auto}
+}
+@media (min-width:900px){.backn{display:none}}
+@media (max-width:759px){
+.page{padding:28px 18px 60px}
+h2{font-size:25px}.say1{font-size:17.5px}
+.grid{font-size:13.5px}
+.sys td{width:25%;padding-right:6px}.sys .way svg{width:100%;max-width:76px;height:24px}
+.sys thead th{font-size:12.5px;padding-right:6px}
+.sys code{font-size:12px;overflow-wrap:normal}
+.fate,.fate tbody,.fate tr,.fate th,.fate td{display:block;width:auto!important}
+.fate tr{border-bottom:1px solid var(--line);padding:12px 0}
+.fate th,.fate td{border:0;padding:0 0 3px;font-size:15px}
+.nets,.nets tbody,.nets tr,.nets td,.nets tbody th{display:block;width:auto}
+.nets thead{display:none}
+.nets tbody th{color:var(--ink);font-weight:600;font-size:16px;border:0;padding:18px 0 4px}
+.nets td{padding:4px 0 4px 21px;border:0;font-size:15px;margin:4px 0;background:radial-gradient(circle at 6.5px 14px,transparent 3px,var(--c) 3.5px 6px,transparent 6.5px)}
+.nets td::before{display:block;font-size:13px;color:var(--sub);line-height:20px}
+.nets td.n-ts::before{content:"Tailscale"}.nets td.n-wg::before{content:"WireGuard"}.nets td.n-px::before{content:"代理"}
+.proof thead td{width:0;padding:0}
+.proof tbody tr{display:grid;grid-template-columns:1fr 1fr 74px}
+.proof thead tr{display:grid;grid-template-columns:1fr 1fr 74px}
+.proof thead td{display:none}.proof .gap{width:auto}
+.proof tbody th{grid-column:1/-1;border:0;padding:10px 0 0;font-weight:600;font-size:15px}
+.proof tbody td{padding:6px 8px 10px 26px;font-size:13px}.proof .m{left:2px;top:8px}
+.proof thead th{padding:4px 6px 6px 2px;font-size:13px}.proof .gap{padding-left:8px!important}.proof tbody .gap .m{left:26px}
+.fork{grid-template-columns:150px auto;padding:12px 0}
+.fork>p:first-child{grid-column:1/-1}
+.fork svg:not(.ic){width:150px;height:50px}.fork .to{height:60px;padding:0}
+.files{display:block}.files dt{margin-top:8px}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="i-ts" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><g opacity=".42"><circle cx="5" cy="5" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/></g><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><circle cx="12" cy="19" r="2.5"/></g></symbol>
+<symbol id="i-wg" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="3.2"/><circle cx="18.5" cy="12" r="3.2"/><path d="M9 12h6"/></symbol>
+<symbol id="i-px" viewBox="0 0 24 24"><path d="M5 12h13M5 12c7 0 5-7 13-7M5 12c7 0 5 7 13 7"/><g fill="currentColor" stroke="none"><circle cx="4.5" cy="12" r="2.8"/><circle cx="19" cy="5" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="19" cy="19" r="2.2"/></g></symbol>
+<symbol id="i-dr" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></symbol>
+<symbol id="i-no" viewBox="0 0 24 24"><path d="M5 19 19 5M9 5h10v10"/></symbol>
+</svg>
+
+<header class="hero" id="route">
+<h1><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke-linecap="round"><path stroke="var(--ts)" d="M5 3v11c0 7 11 7 13 14"/><path stroke="#f0b93c" d="M35 3v11c0 7-11 7-13 14"/><path stroke="var(--wg)" d="M15 3v11c0 5 4 6 4 14"/><path stroke="var(--px)" d="M25 3v11c0 5-4 6-4 14"/></g><path stroke="var(--ink)" stroke-width="8" stroke-linecap="round" d="M20 25v11"/></svg>Wayknot 现在的方案<small>1.0.0 (11) · 2026-12-31</small></h1>
+<p class="lede">iOS 同一时间只能开一个 VPN，所以代理、Tailscale、WireGuard 放进同一条隧道，由同一个核心处理。三者同级：Tailscale 和 WireGuard 认领各自的地址，没人认领的叫「其余流量」，由你选去向，默认走代理。家里、公司的私有地址默认不进隧道，除非有网络认领。</p>
+<div class="scenes" id="scenes"></div>
+<p class="verdict" id="verdict" role="status" aria-live="polite"></p>
+<div class="map" id="map">
+<svg class="art" id="art" aria-hidden="true"></svg>
+<div class="heads" id="heads"></div>
+<div class="targets" id="targets" role="group" aria-label="六个目标，按下可查看它命中哪条规则"></div>
+<div class="exits" role="group" aria-label="网络开关和其余流量的去向">
+<div class="exit n-ts" data-e="ts"><div class="e-head"><svg class="ic" aria-hidden="true"><use href="#i-ts"/></svg><span>Tailscale</span><label class="sw"><input type="checkbox" role="switch" id="onTs" checked aria-label="Tailscale 开关"><i></i></label></div><p class="e-in"></p>
+<div class="e-ctl"><label><input type="radio" name="rest" value="tailscale"><span class="vh">Tailscale：</span>其余流量走这里</label><label><input type="checkbox" id="exit">已选出口节点</label></div></div>
+<div class="exit n-wg" data-e="wg"><div class="e-head"><svg class="ic" aria-hidden="true"><use href="#i-wg"/></svg><span>WireGuard</span><label class="sw"><input type="checkbox" role="switch" id="onWg" checked aria-label="WireGuard 开关"><i></i></label></div><p class="e-in"></p>
+<div class="e-ctl"><label><input type="radio" name="rest" value="wireguard"><span class="vh">WireGuard：</span>其余流量走这里</label><label><input type="checkbox" id="home" checked>带家里网段</label></div></div>
+<div class="exit n-px" data-e="px"><div class="e-head"><svg class="ic" aria-hidden="true"><use href="#i-px"/></svg><span>代理</span><label class="sw"><input type="checkbox" role="switch" id="onPx" checked aria-label="代理开关"><i></i></label></div><p class="e-in"></p>
+<div class="e-ctl"><label><input type="radio" name="rest" value="proxy" checked><span class="vh">代理：</span>其余流量走这里</label></div>
+<fieldset class="modes" id="modes"><legend id="modeName">出站模式</legend><label><input type="radio" name="mode" value="rule" checked>规则</label><label><input type="radio" name="mode" value="global">全局</label><label><input type="radio" name="mode" value="direct">直连</label></fieldset></div>
+<div class="exit n-dr" data-e="dr"><div class="e-head"><svg class="ic" aria-hidden="true"><use href="#i-dr"/></svg><span>直连</span></div><p class="e-in"></p>
+<div class="e-ctl"><label><input type="radio" name="rest" value="direct"><span class="vh">直连：</span>其余流量走这里</label></div></div>
+<div class="exit n-no last" data-e="no"><div class="e-head"><svg class="ic" aria-hidden="true"><use href="#i-no"/></svg><span id="noName">不进隧道</span></div><p class="e-in"></p></div>
+</div>
+</div>
+<div class="under">
+<div class="pick" id="pick"></div>
+<div><h3>此刻发给核心的模式和规则</h3><div id="rules"></div></div>
+</div>
+</header>
+
+<div class="page">
+<nav aria-label="目录" id="nav">
+<details id="toc"><summary>目录<span id="here"></span></summary>
+<ol>
+<li><a href="#route">流量走哪里</a></li>
+<li><a href="#when">规则什么时候起作用</a></li>
+<li><a href="#sys">哪些地址进隧道</a></li>
+<li><a href="#dns">域名解析</a></li>
+<li><a href="#nets">三个网络</a></li>
+<li><a href="#config">设置怎么送到核心</a></li>
+<li><a href="#switch">改开关会发生什么</a></li>
+<li><a href="#life">启动、停止和出错</a></li>
+<li><a href="#verify">验证到哪一步</a></li>
+<li><a href="#open">取舍和没解决的</a></li>
+</ol>
+</details>
+</nav>
+<main>
+<section class="first" id="when">
+<h2>规则什么时候起作用</h2>
+<p class="say1">订阅规则、附加规则、模块规则和出站模式，都只在其余流量实际走代理时起作用；三种规则还要在规则模式下才生效。选中的去向用不了时，实际走直连，界面也显示直连。</p>
+<ul>
+<li>某个域名要解析后才知道落在 Tailscale 子网里时，只有某条规则需要 IP、核心去解析了，Tailscale 才会接走它。</li>
+<li>WireGuard 网段按前缀长的优先，相同则按列表顺序。WireGuard 节点不可用时，也算选中的去向用不了。</li>
+<li>Tailscale 的登录页和管理页只在其余流量走代理时固定直连，走别的去向时就跟着那个去向走。你自己写了 tailscale.com 或控制服务器的规则时，以你的为准。</li>
+</ul>
+<p class="src">图中的示例：WireGuard 节点「家」，隧道网段 10.8.0.0/24，家里网段 192.168.50.0/24。假设没有附加规则和模块规则，Tailscale 用官方控制服务器，没有已接受的子网；订阅只有两条规则，<code>MATCH</code> 是什么都匹配的兜底行。</p>
+<p class="src">源码：ConcordiOS/Models/NetworkRouting.swift（<code>plan</code>）· 核心 crates/tunnel/src/route.rs（<code>decide</code>、<code>walk_rules</code>）· crates/mesh/src/claims.rs</p>
+</section>
+
+<section id="sys">
+<h2>哪些地址进隧道</h2>
+<p class="say1">iOS 先决定一个包进不进隧道，核心只看得到进来的。私有地址默认绕开，被网络接管的那一段除外。</p>
+<svg class="defs" aria-hidden="true"><symbol id="g-in" viewBox="0 0 112 34"><rect class="tube" x="28" y="11" width="56" height="20" rx="10"/><path class="thick" d="M4 21H108"/></symbol><symbol id="g-out" viewBox="0 0 112 34"><rect class="tube" x="28" y="11" width="56" height="20" rx="10"/><path class="dots" d="M4 21h8c7 0 7-16 14-16h60c7 0 7 16 14 16h8"/></symbol></svg>
+<table class="grid sys" id="sysTable"></table>
+<ul>
+<li>你手填的排除地址永远优先，即使和接管的网段重叠。</li>
+<li>其余流量走 WireGuard 或 Tailscale 时，即使没开 IPv6，也接管 IPv6 默认路由，由核心拒绝，避免 IPv6 从本地网络漏出去。</li>
+<li>iOS 只在 VPN 启动时读这些设置，所以它们变了就要重连一次。</li>
+</ul>
+<p class="src">源码：NetworkRouting.swift（<code>effectiveRouteExclusions</code>）· PacketTunnel/PacketTunnelProvider.swift</p>
+</section>
+
+<section id="dns">
+<h2>域名解析</h2>
+<p class="say1">应用先拿到一个占位地址，连接进来时核心再换回域名，这样规则能按域名匹配。</p>
+<ol class="track">
+<li><b>应用问域名</b><code>example.org</code></li>
+<li><b>虚拟 DNS</b><span>隧道里固定是 <code>198.18.0.2</code></span></li>
+<li><b>拿到占位地址</b><span>也叫 fake-ip，出自 <code>198.18.0.1/16</code></span></li>
+<li><b>连接进来</b><span>目标是占位地址</span></li>
+<li><b>换回域名</b><code>example.org</code></li>
+<li><b>按规则走</b><span>见上面的线路图</span></li>
+</ol>
+<dl class="notes">
+<dt>用谁的解析服务器</dt><dd>默认用订阅自己的 <code>dns</code> 段。你改过 App 的 DNS 设置或明确选了 App 的，就用 App 的。最后叠加模块和用户覆写。</dd>
+<dt>订阅开了 <code>respect-rules</code></dt><dd>这表示 DNS 查询也按规则走。App 会补上直连用的解析服务器，并让 tailscale.com 固定走直连解析，代理坏了也能登录。</dd>
+<dt>Tailscale 设备短名</dt><dd>如 <code>my-mac</code>，靠 VPN 的搜索域补全，用的是上一次连接记下的域名后缀。第一次登录后要重连一次才生效。</dd>
+</dl>
+<p class="src">源码：ConcordiOS/Models/DnsPolicy.swift · PacketTunnel/PacketTunnelProvider.swift（<code>readTunnelSettings</code>）· PacketTunnel/TailnetSearchDomain.swift</p>
+</section>
+
+<section id="nets">
+<h2>三个网络</h2>
+<p class="say1">Tailscale 和 WireGuard 认领固定的地址，代理只接其余流量。</p>
+<table class="nets">
+<thead><tr><td></td><th scope="col" class="n-ts"><span class="net"><svg class="ic" aria-hidden="true"><use href="#i-ts"/></svg>Tailscale</span></th><th scope="col" class="n-wg"><span class="net"><svg class="ic" aria-hidden="true"><use href="#i-wg"/></svg>WireGuard</span></th><th scope="col" class="n-px"><span class="net"><svg class="ic" aria-hidden="true"><use href="#i-px"/></svg>代理</span></th></tr></thead>
+<tbody>
+<tr><th scope="row">接管什么</th><td class="n-ts">设备名、设备地址、已接受的子网</td><td class="n-wg">节点里列出的网段</td><td class="n-px">不认领地址</td></tr>
+<tr><th scope="row">需要什么</th><td class="n-ts">登录一次；VPN 开着才在线</td><td class="n-wg">一个节点；没有订阅也能用最小配置运行</td><td class="n-px">订阅，订阅也只服务于代理</td></tr>
+<tr><th scope="row">能接其余流量吗</th><td class="n-ts">能，但要先选出口节点，再把其余流量切过来</td><td class="n-wg">能。<code>0.0.0.0/0</code>、<code>::/0</code> 只表示可以接，不会自动带走所有流量</td><td class="n-px">能，默认就是它</td></tr>
+<tr><th scope="row">开关时断线吗</th><td class="n-ts">固定重连一次</td><td class="n-wg">接管了私有网段时重连一次</td><td class="n-px">不断</td></tr>
+<tr><th scope="row">特别之处</th><td class="n-ts">「接受子网路由」默认关</td><td class="n-wg">服务器写域名时每 60 秒重新解析，配置写了间隔就用配置的</td><td class="n-px">记住你选过的出站模式，不被订阅盖回去；没选过就用订阅的。快捷指令改模式也一样</td></tr>
+</tbody></table>
+
+<h3><span class="net n-wg"><svg class="ic" aria-hidden="true"><use href="#i-wg"/></svg>导入一个 WireGuard 节点</span></h3>
+<ol class="track n-wg tint">
+<li class="ask"><b>选来源</b><span>扫码或相册、.conf 文件、粘贴、链接</span></li>
+<li class="ask"><b>补家里的网段</b><span>节点没覆盖时问一次。配置里的 DNS 是私有地址时，预填它所在的 /24</span></li>
+<li class="ask"><b>选网段归谁</b><span>有多个对端（Peer）时才问</span></li>
+<li class="ask"><b>其余流量也走这里？</b><span>默认关，只访问列出的网段</span></li>
+<li><b>保存</b><span>自动打开 WireGuard，随配置发给核心</span></li>
+</ol>
+<p class="key"><i></i>带点的站要你操作，中间三站都在「确认 WireGuard」页上</p>
+<p>要问家里的网段，是因为私有地址默认不进隧道，只导入 <code>0.0.0.0/0</code> 访问不到家里的 NAS。点「添加这个网段」才保存，点「不需要」以后不再问。没有 AllowedIPs（允许的网段）的对端不发给核心，否则核心会拒绝整份配置。节点名和订阅节点、代理组或内置出站重名时，跳过这个节点并说明原因。</p>
+
+<h3><span class="net n-ts"><svg class="ic" aria-hidden="true"><use href="#i-ts"/></svg>登录 Tailscale</span></h3>
+<ol class="track n-ts tint">
+<li class="ask"><b>点登录</b><span>点一次就行，开关会自动打开</span></li>
+<li><b>启动或重连 VPN</b><span>Tailscale 跑在扩展的核心里</span></li>
+<li><b>拿登录链接</b><span>最多等 90 秒；链接 15 分钟过期后自动换新</span></li>
+<li class="ask"><b>系统登录窗口</b><span>与 Safari 共享登录状态，支持通行密钥</span></li>
+<li><b>确认登录</b><span>自动关窗</span></li>
+</ol>
+<p class="src">源码：ConcordiOS/Models/CustomProxyStore.swift · WireGuardInjection.swift · Views/Networks/WireGuardScanConfirmView.swift · TailnetLoginFlow.swift · CoreFeatures.swift</p>
+</section>
+<section id="config">
+<h2>设置怎么送到核心</h2>
+<p class="say1">App 写文件，扩展读文件，核心只收到算好的结果。订阅文件本身不改。</p>
+<div class="send">
+<p class="back">写回 <code>route-exclusions.json</code>，App 据此判断要不要重连</p>
+<ol class="track">
+<li><b>App</b><span>保存你的选择。App 里也有一个核心，只在 VPN 关着时用来测延迟等，两个核心不会同时运行</span></li>
+<li><b>App Group 文件</b><span>App Group 是同一开发者的程序共享的目录</span>
+<dl class="files">
+<dt>订阅</dt><dd><code>config.yaml</code></dd>
+<dt>开关和去向</dt><dd><code>routing-switches.json</code>：代理、WireGuard、其余流量<br><code>mesh.json</code>：Tailscale 的开关和设置</dd>
+<dt>WireGuard 节点</dt><dd><code>custom-proxies.json</code><br><code>custom-proxies-raw.json</code></dd>
+<dt>规则和模式</dt><dd><code>added-rules.json</code>：附加规则<br><code>general.json</code>：出站模式等</dd>
+<dt>DNS 和隧道</dt><dd><code>dns.json</code><br><code>tunnel.json</code>：排除地址、IPv6、MTU</dd>
+</dl></li>
+<li><b>隧道扩展</b><span>启动时，或收到 <code>config.apply</code>（让核心重新载入配置的指令）时读取。订阅只分析一次，同时得到要注入的 WireGuard 节点和能写进规则的节点名，所以规则不会指向不存在的节点</span><span class="backn"><br>实际生效的路由设置写回 <code>route-exclusions.json</code>，App 据此判断要不要重连</span></li>
+<li><b>核心</b><span>收到补丁：节点、规则、模式、DNS</span></li>
+</ol>
+</div>
+<p>注入的节点加进可见的手动选择组；没有这种组就新建「自定义代理」组。App 和扩展共用同一套规则代码。</p>
+<p class="src">源码：ConcordiOS/Models/WireGuardInjection.swift · PacketTunnel/PacketTunnelProvider.swift（<code>composeApplyParams</code>、<code>applyRoutingContext</code>）</p>
+</section>
+
+<section id="switch">
+<h2>改开关会发生什么</h2>
+<p class="say1">能不断线就不断线，只有 iOS 或 Tailscale 必须重启时才重连。</p>
+<table class="grid fate" id="fate"></table>
+<ul>
+<li>上面说的是 VPN 开着时。关着时只保存设置，不会启动 VPN；启动靠首页总开关、快捷指令、确认过的外部链接、按需连接（默认关闭）或主动登录 Tailscale。</li>
+<li>操作排队，一次一个。失败就恢复原设置并重新应用。</li>
+<li>操作途中你断开了 VPN（在 App 或系统设置里都算），后面的自动启动一律放弃。</li>
+</ul>
+<p class="src">源码：ConcordiOS/Models/NetworkStore.swift（<code>performSetEnabled</code>、<code>performSelectRest</code>、<code>applyMutation</code>、<code>applyCoreChange</code>）· OnDemandStore.swift</p>
+</section>
+
+<section id="life">
+<h2>启动、停止和出错</h2>
+<p class="say1">里层先结束，外层才放弃，这样外层拿得到具体原因。时限只在出问题时起作用。</p>
+<div class="clocks" id="clocks"></div>
+<ul>
+<li>核心的启动时间算在扩展的 45 秒里。核心卡死时扩展退出自己的进程，App 自动再启动一次。运行中每 30 秒探测核心一次，连续两次没回应就结束隧道。</li>
+<li>外部链接（<code>wayknot://</code>）要改 VPN、模式或登录时先弹确认，快捷指令不弹。</li>
+<li>恢复备份前先存一份现有数据。中途被杀会在下次启动时还原，扩展启动时也先检查。</li>
+<li>Geo 数据库（按地区判断地址用）随 App 自带，启动前发现损坏会先换掉。</li>
+<li>至少两个只走 UDP 的节点超时、而 TCP 节点能用时，提示当前网络可能不支持 UDP。</li>
+<li>流量按最终出站归到网络，按网站主域名分组，不猜是哪个 App（iOS 拿不到）。每 15 秒收集一次，保留 90 天。</li>
+</ul>
+<p class="src">源码：ConcordiOS/Models/TunnelTiming.swift · PacketTunnel/TunnelSupervisor.swift · TunnelBoot.swift · RestoreJournal.swift · UsageJournal.swift · UdpTimeoutHint.swift · ExternalLink.swift</p>
+</section>
+
+<section id="verify">
+<h2>验证到哪一步</h2>
+<p class="say1">build 11 还没有任何真机测试记录。真机上测过的是 build 2 和 3。</p>
+<table class="grid proof" id="proof"></table>
+<p class="legend" aria-hidden="true"><span><i class="m full"></i>通过</span><span><i class="m half"></i>部分</span><span><i class="m none"></i>没有记录</span><span><i class="m fail"></i>试了没通过</span></p>
+<p>电脑上的 52 项检查全部通过，跑在提交 <code>fa14167</code> 上，之后的 <code>f64a523</code> 只改了版本号。带签名的真机安装包能构建成功。真机是 iPhone 17，iOS 27.4。直连、代理、WireGuard、Tailscale、Hysteria2 的真机结果来自临时诊断包，在 Wayknot 里面测的，没有别的应用的记录。</p>
+<p class="src">依据：build/check-logs/b11/summary.txt · build/signed-device-b11.log · tools/three_networks_verify/README.md · docs/diagnostics/2026-12-30-app-memory.md · 提交 c166095 · tools/test_home_cpu.py</p>
+</section>
+
+<section id="open">
+<h2>取舍和没解决的</h2>
+<p class="say1">同一网段 Tailscale 和 WireGuard 都有时，下面三种情况里只有一种走 WireGuard。</p>
+<div class="forks" id="forks"></div>
+<h3>有些域名会提前解析一次</h3>
+<p>为了让「解析后落在家里网段」的域名走得对，WireGuard 有具体网段、其余流量走代理时，规则里会放一条需要 IP 的网段规则。</p>
+<ol class="track order">
+<li><b>网段规则</b><span>只看 IP，不解析域名</span></li>
+<li><b>登录页直连</b><span>按域名</span></li>
+<li><b>附加规则</b><span>你自己加的</span></li>
+<li class="stop"><b>网段规则，需要 IP</b><span>前面没命中的域名，在这里先解析一次</span></li>
+<li><b>订阅规则</b><span>解析过后才轮到</span></li>
+</ol>
+<p>代价是多一次查询，这些域名也会被发给解析服务器。</p>
+<h3>没查明的一次卡住</h3>
+<p>build 2 有一次重连停在「连接中」24 秒，原因没有查明。现在有时限和一次自动重试，不会一直卡着。</p>
+<p class="src">依据：build/check-logs/b11/test_three_networks.log（<code>together_*_overlap</code>）· NetworkRouting.swift（<code>plan</code>）</p>
+</section>
+<p class="src">版本 1.0.0 (11) · 分支 <code>feat/wayknot-rc</code> · 提交 <code>f64a523</code> · 2026-12-31 · 尚未合并到 main · 核心是 Concord <code>01235aaf</code>（v0.1.1）加 15 个补丁</p>
+</main>
+</div>
+
+<script>
+/* ==== 规则生成：ConcordiOS/Models/NetworkRouting.swift 的移植 ==== */
+const Routing = (() => {
+  const ipv4 = s => { const p = s.split('.'); if (p.length !== 4 || !p.every(x => /^(0|[1-9]\d{0,2})$/.test(x) && +x < 256)) return null; return p.map(Number); };
+  const ipv6 = s => {
+    let tail = [];
+    const m = s.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+    if (m) { const v = ipv4(m[2]); if (!v) return null; tail = [v[0] * 256 + v[1], v[2] * 256 + v[3]]; s = m[1].endsWith('::') ? m[1] : m[1].slice(0, -1); }
+    const halves = s.split('::'); if (halves.length > 2) return null;
+    const words = h => h === '' ? [] : h.split(':').map(x => /^[0-9a-f]{1,4}$/i.test(x) ? parseInt(x, 16) : NaN);
+    let a = words(halves[0]), b = halves.length === 2 ? words(halves[1]) : [];
+    b = b.concat(tail);
+    const n = a.length + b.length;
+    if (halves.length === 2 ? n > 7 : n !== 8) return null;
+    const all = a.concat(Array(8 - n).fill(0), b);
+    if (all.some(Number.isNaN)) return null;
+    return all.flatMap(w => [w >> 8, w & 255]);
+  };
+  const mask = (bytes, prefix) => bytes.map((b, i) => { const bits = Math.min(8, Math.max(0, prefix - i * 8)); return b & (0xFF << (8 - bits)) & 0xFF; });
+  function parseCIDR(raw) {
+    const parts = raw.trim().split('/');
+    if (parts.length !== 2 || !/^[0-9]+$/.test(parts[1])) return null;
+    const host = parts[0], prefix = +parts[1];
+    if (!host || /\s/.test(host)) return null;
+    const family = host.includes(':') ? 6 : 4;
+    if (prefix > (family === 4 ? 32 : 128)) return null;
+    const bytes = family === 4 ? ipv4(host) : ipv6(host);
+    if (!bytes) return null;
+    const net = mask(bytes, prefix);
+    return { family, prefix, host, bytes: net, key: family + ':' + net.join('.') + '/' + prefix };
+  }
+  const contains = (cidr, ip) => {
+    const c = parseCIDR(cidr), a = parseCIDR(ip + (ip.includes(':') ? '/128' : '/32'));
+    return !!c && !!a && c.family === a.family && mask(a.bytes, c.prefix).join() === c.bytes.join();
+  };
+  const validNodeName = n => n.trim() !== '' && !/[,\n\r]/.test(n);
+  function usableNames(routes) {
+    const out = [];
+    for (const r of routes) if (validNodeName(r.name) && r.allowedIPs.some(x => x.trim() !== '') && !out.includes(r.name)) out.push(r.name);
+    return out;
+  }
+  function claimEntries(routes) {
+    const entries = [], seen = new Set();
+    for (const r of routes) {
+      if (!validNodeName(r.name)) continue;
+      for (const raw of (r.claims ?? r.allowedIPs)) {
+        const p = parseCIDR(raw);
+        if (!p || p.prefix === 0 || seen.has(p.key)) continue;
+        seen.add(p.key);
+        entries.push({ prefix: p.prefix, order: entries.length, host: p.host, type: p.family === 4 ? 'IP-CIDR' : 'IP-CIDR6', node: r.name });
+      }
+    }
+    return entries.sort((a, b) => b.prefix - a.prefix || a.order - b.order);
+  }
+  const specificRules = (routes, noResolve) => claimEntries(routes).map(e => `${e.type},${e.host}/${e.prefix},${e.node}` + (noResolve ? ',no-resolve' : ''));
+  function beforeFinalMatch(inserted, base) {
+    if (!inserted.length) return base.slice();
+    for (let i = base.length - 1; i >= 0; i--) {
+      const head = base[i].split(',')[0].trim().toUpperCase();
+      if (head === 'MATCH' || head === 'FINAL') return [...base.slice(0, i), ...inserted, ...base.slice(i)];
+    }
+    return [...base, ...inserted];
+  }
+  /* 本页只用官方控制服务器，所以这里只移植 tailscale.com 这一支；
+     自建控制服务器和匹配它的用户规则没有移植。 */
+  function loginRules(input) {
+    const mode = input.proxyMode.toLowerCase();
+    if (!input.tailscaleEnabled || mode === 'direct') return [];
+    const ignoreDirect = mode === 'global';
+    const end = '\\s*(?:[)"\'\\]]|$|,\\s*' + (ignoreDirect ? '(?!DIRECT\\s*(?:[,"\'\\]]|$))' : '') + ')';
+    const re = new RegExp('(?:^|[^a-z0-9-])domain(?:-suffix|-keyword|-wildcard)?\\s*,\\s*(?:[a-z0-9*?+_-]*\\.)*tailscale\\.com\\.?' + end, 'i');
+    const regex = new RegExp('(?:^|[^a-z0-9-])domain-regex\\s*,(?:[^"\']*[^a-z0-9"\'-])?tailscale\\\\*\\.com(?![a-z0-9.-])[^,"\']*' + end, 'i');
+    const named = input.baseRules.concat(input.profileRules).some(l => re.test(l) || regex.test(l));
+    return named ? [] : ['DOMAIN-SUFFIX,tailscale.com,DIRECT'];
+  }
+  function plan(input) {
+    const wg = input.wireguardEnabled;
+    const specific = wg ? specificRules(input.wireguardRoutes, false) : [];
+    const noResolve = wg ? specificRules(input.wireguardRoutes, true) : [];
+    const nodes = wg ? usableNames(input.wireguardRoutes) : [];
+    let restNode = null;
+    if (nodes.length) {
+      const wanted = (input.restNode ?? '').trim();
+      restNode = wanted ? (nodes.find(n => n === wanted) ?? null) : nodes[0];
+    }
+    const proxyOK = input.proxyEnabled && input.proxyConfigured;
+    const tsOK = input.tailscaleEnabled && input.tailscaleExitNode.trim() !== '';
+    let effectiveRest = input.rest;
+    if (input.rest === 'proxy' && !proxyOK) effectiveRest = 'direct';
+    if (input.rest === 'tailscale' && !tsOK) effectiveRest = 'direct';
+    if (input.rest === 'wireguard' && restNode === null) effectiveRest = 'direct';
+    if (effectiveRest === 'proxy') {
+      const login = loginRules(input);
+      const mode = input.proxyMode.toLowerCase();
+      if (!specific.length) {
+        if (input.tailscaleEnabled && mode === 'global') return { effectiveRest, mode: 'rule', rules: [...login, 'MATCH,GLOBAL'] };
+        return { effectiveRest, mode: null, rules: [...login, ...input.baseRules] };
+      }
+      const tail = mode === 'global' ? ['MATCH,GLOBAL'] : mode === 'direct' ? ['MATCH,DIRECT'] : input.baseRules;
+      return { effectiveRest, mode: 'rule', rules: [...noResolve, ...login, ...beforeFinalMatch(specific, tail)] };
+    }
+    const last = effectiveRest === 'tailscale' ? 'MATCH,TAILSCALE' : effectiveRest === 'wireguard' ? `MATCH,${restNode ?? ''}` : 'MATCH,DIRECT';
+    return { effectiveRest, mode: 'rule', rules: [...noResolve, ...specific, last] };
+  }
+  return { plan, contains };
+})();
+
+/* ==== 示例环境 ==== */
+const PROFILE = ['DOMAIN-SUFFIX,cn,DIRECT', 'MATCH,节点选择'];
+const TARGETS = [
+  { id: 'ts', ip: '100.101.102.103', what: 'Tailscale 设备' },
+  { id: 'nas', ip: '192.168.50.10', what: '家里 NAS' },
+  { id: 'org', domain: 'example.org', what: '国外网站' },
+  { id: 'cn', domain: 'example.cn', what: '国内网站' },
+  { id: 'login', domain: 'login.tailscale.com', what: 'Tailscale 登录页' },
+  { id: 'lan', ip: '10.20.0.5', what: '没有网络认领的内网地址' }
+];
+const NETS = { ts: ['ts', 'Tailscale'], wg: ['wg', 'WireGuard'], px: ['px', '代理'], dr: ['dr', '直连'], no: ['no', '不进隧道'], off: ['no', 'VPN 断开'] };
+const MODE = { rule: '规则', global: '全局', direct: '直连' };
+const REST = { proxy: '代理', tailscale: 'Tailscale', wireguard: 'WireGuard', direct: '直连' };
+
+function routingInput(s) {
+  const ips = ['0.0.0.0/0', '10.8.0.0/24'].concat(s.home ? ['192.168.50.0/24'] : []);
+  return { proxyEnabled: s.onPx, proxyConfigured: true, wireguardEnabled: s.onWg, wireguardRoutes: [{ name: '家', allowedIPs: ips }],
+    tailscaleEnabled: s.onTs, tailscaleExitNode: s.exit ? 'exit' : '', profileRules: s.onTs ? PROFILE : [], rest: s.rest, restNode: null, proxyMode: s.mode, baseRules: [] };
+}
+function decide(s, plan, t) {
+  if (!s.onPx && !s.onTs && !s.onWg) return { net: 'off', at: 0, rule: '三个网络都关，没有隧道' };
+  if (t.ip) {
+    const claimed = s.onWg ? ['10.8.0.0/24'].concat(s.home ? ['192.168.50.0/24'] : []) : [];
+    const excluded = (plan.effectiveRest === 'wireguard' ? [] : ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']).concat('169.254.0.0/16');
+    if (excluded.some(c => Routing.contains(c, t.ip)) && !claimed.some(c => Routing.contains(c, t.ip)))
+      return { net: 'no', at: 0, rule: '私有地址且没有网络认领，走手机当前的网络' };
+  }
+  if (s.onTs && t.id === 'ts') return { net: 'ts', at: 1, rule: 'Tailscale 认领设备地址' };
+  const mode = plan.mode ?? s.mode;
+  if (mode === 'direct') return { net: 'dr', at: 4, rule: '出站模式「直连」，不看规则' };
+  if (mode === 'global') return { net: 'px', at: 4, rule: '出站模式「全局」，不看规则' };
+  const lines = plan.rules.map((r, i) => [r, i]).concat(PROFILE.map((r, i) => [r, plan.rules.length + i]));
+  for (const [line, index] of lines) {
+    const [type, value, target] = line.split(',');
+    let hit = false, out = target;
+    if (type === 'MATCH') { hit = true; out = value; }
+    else if (type === 'IP-CIDR') hit = !!t.ip && Routing.contains(value, t.ip);
+    else if (type === 'DOMAIN-SUFFIX') hit = !!t.domain && (t.domain === value || t.domain.endsWith('.' + value));
+    if (!hit) continue;
+    const net = out === 'DIRECT' ? 'dr' : out === 'TAILSCALE' ? 'ts' : out === '家' ? 'wg' : 'px';
+    const at = type === 'IP-CIDR' ? 2 : line === 'DOMAIN-SUFFIX,tailscale.com,DIRECT' && index < plan.rules.length ? 3 : 4;
+    return { net, at, rule: line, index };
+  }
+  return { net: 'dr', at: 4, rule: '没有规则命中' };
+}
+
+/* ==== 线路图 ==== */
+const $ = id => document.getElementById(id);
+const all = (q, root = document) => [...root.querySelectorAll(q)];
+const icon = c => `<svg class="ic" aria-hidden="true"><use href="#i-${c}"/></svg>`;
+const netTag = key => { const [c, name] = NETS[key]; return `<span class="net n-${c}">${icon(c)}${name}</span>`; };
+const tidy = text => text.replace(/(走|是|但) (?=[\u4e00-\u9fff])/g, '$1');
+const cls = net => NETS[net][0];
+const SHORT = { ts: 'Tailscale 设备', nas: '家里 NAS', org: '国外网站', cn: '国内网站', login: '登录页', lan: '内网地址' };
+const LOGIN_RULE = 'DOMAIN-SUFFIX,tailscale.com,DIRECT';
+const USUAL = { onPx: true, onTs: true, onWg: true, exit: false, home: true, rest: 'proxy', mode: 'rule' };
+const SCENES = [
+  ['常见用法', [
+    ['平时', {}, 'Tailscale 设备走 Tailscale，家里 NAS 走 WireGuard，国外网站走代理；国内网站和登录页直连，没人认领的内网地址不进隧道。'],
+    ['全局模式', { mode: 'global' }, '国内网站也改走代理；Tailscale 设备、家里 NAS 和登录页不受影响。'],
+    ['全部走家里', { rest: 'wireguard' }, '除 Tailscale 设备外都走 WireGuard，连没人认领的内网地址也进隧道。'],
+    ['全部走 Tailscale', { rest: 'tailscale', exit: true }, '网站和登录页都走 Tailscale；NAS 仍走 WireGuard，没人认领的内网地址仍不进隧道。']]],
+  ['容易出错', [
+    ['没加家里网段', { home: false }, 'NAS 没有网络认领，不进隧道，人在外面就访问不到它。其他目标照旧。'],
+    ['走 Tailscale 但没选出口节点', { rest: 'tailscale' }, '没选出口节点就接不了其余流量，国外网站、国内网站和登录页实际都走直连。'],
+    ['关掉代理', { onPx: false }, '代理关了，国外网站也改走直连；Tailscale 设备和家里 NAS 不受影响。']]]
+];
+let scene = '平时', picked = null, hover = null, now = null;
+
+function readState() {
+  const v = n => document.querySelector(`input[name=${n}]:checked`).value;
+  return { onPx: $('onPx').checked, onTs: $('onTs').checked, onWg: $('onWg').checked, exit: $('exit').checked, home: $('home').checked, rest: v('rest'), mode: v('mode') };
+}
+function writeState(s) {
+  for (const k of ['onPx', 'onTs', 'onWg', 'exit', 'home']) $(k).checked = s[k];
+  for (const k of ['rest', 'mode']) document.querySelector(`input[name=${k}][value=${s[k]}]`).checked = true;
+}
+function whyDirect(s) {
+  if (s.rest === 'proxy') return '代理开关关着';
+  if (s.rest === 'tailscale') return s.onTs ? 'Tailscale 还没有选出口节点' : 'Tailscale 开关关着';
+  return 'WireGuard 开关关着';
+}
+function compute() {
+  const s = readState(), plan = Routing.plan(routingInput(s)), off = !s.onPx && !s.onTs && !s.onWg;
+  const result = TARGETS.map((t, i) => ({ t, i, d: decide(s, plan, t) }));
+  const stations = [
+    ['系统路由', off ? '没有隧道' : 'iOS 决定进不进隧道', !off],
+    ['Tailscale 认领', s.onTs ? '设备名、设备地址、已接受的子网' : off ? '没有隧道' : '未开启，跳过', s.onTs],
+    ['WireGuard 网段', s.onWg ? '10.8.0.0/24' + (s.home ? ' <i>192.168.<wbr>50.0/24</i>' : '') : off ? '没有隧道' : '未开启，跳过', s.onWg],
+    ['登录页直连', plan.rules.includes(LOGIN_RULE) ? 'tailscale<wbr>.com 固定直连' : off ? '没有隧道' : !s.onTs ? 'Tailscale 未开启，跳过' : plan.effectiveRest !== 'proxy' ? '其余流量不走代理，跳过' : '出站模式是直连，跳过', plan.rules.includes(LOGIN_RULE)],
+    ['其余流量', off ? '没有隧道' : plan.effectiveRest === 'proxy' ? { rule: '走代理，按订阅规则', global: '全局，都走代理', direct: '出站模式是直连' }[s.mode] : tidy(`走 ${REST[plan.effectiveRest]}`), !off]
+  ];
+  return { s, plan, off, result, stations };
+}
+
+/* 几何：每条线始终是 7 个点（左端、转弯、汇入、认领的站、离开、到出口高度、出口） */
+const LANE = 14, SLOPE = 1.7, MID = 280, PANEL = 264;
+const EXIT_Y = { ts: 112, wg: 196, px: MID, dr: 398, no: 482 };
+const exitOf = r => cls(r.d.net);
+function layout(W) {
+  const x0 = 190, n = TARGETS.length, last = W - PANEL - 18;
+  const lane = i => MID + (i - (n - 1) / 2) * LANE;
+  const rowY = i => 120 + i * 64;
+  const s0 = x0 + 122, s4 = last - 164, sx = k => s0 + (s4 - s0) * k / 4;
+  const slots = {};
+  for (const e of Object.keys(EXIT_Y)) {
+    const list = now.result.filter(r => exitOf(r) === e);
+    if (e === 'ts' || e === 'wg') list.sort((a, b) => a.d.at - b.d.at || a.i - b.i);
+    if (e === 'dr' || e === 'no') list.sort((a, b) => b.d.at - a.d.at || a.i - b.i);
+    list.forEach((r, j) => { slots[r.t.id] = e === 'px' ? lane(r.i) : EXIT_Y[e] + (j - (list.length - 1) / 2) * 10; });
+  }
+  const lines = now.result.map(r => {
+    const { i } = r, k = r.d.at, y = lane(i), end = slots[r.t.id], up = end < y, e = exitOf(r);
+    const mates = now.result.filter(o => o.d.at === k && exitOf(o) !== 'px' && (slots[o.t.id] < lane(o.i)) === up);
+    const rank = up ? mates.filter(o => o.i < i).length : mates.filter(o => o.i > i).length;
+    const merge = s0 - 26 + 6 * (Math.abs(i - (n - 1) / 2) - .5);
+    const leave = sx(k) + 12 + (e === 'px' ? 0 : rank * 6);
+    return [x0, rowY(i), merge - Math.abs(rowY(i) - y) / SLOPE, rowY(i), merge, y, sx(k), y, leave, y, leave + Math.abs(end - y) / SLOPE + 1, end, last, end];
+  });
+  const caps = now.stations.map((_, k) => {
+    const on = now.result.filter(r => r.d.at >= k).map(r => lane(r.i));
+    return on.length ? [sx(k), Math.min(...on), Math.max(...on)] : [sx(k), MID, MID];
+  });
+  const ends = Object.keys(EXIT_Y).map(e => {
+    const ys = now.result.filter(r => exitOf(r) === e).map(r => slots[r.t.id]);
+    return ys.length ? [last, Math.min(...ys), Math.max(...ys)] : [last, EXIT_Y[e], EXIT_Y[e]];
+  });
+  return { sx, step: (s4 - s0) / 4, rowY, lines, caps, ends };
+}
+function trace(p) {
+  const pts = []; for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+  const f = v => v.toFixed(1), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], ab = dist(a, b), bc = dist(b, c);
+    if (ab < .1 || bc < .1) continue;
+    const r = Math.min(18, ab / 2, bc / 2), at = (q, l) => [b[0] + (q[0] - b[0]) * r / l, b[1] + (q[1] - b[1]) * r / l];
+    const p1 = at(a, ab), p2 = at(c, bc);
+    d += `L${f(p1[0])} ${f(p1[1])}Q${f(b[0])} ${f(b[1])} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  const z = pts[pts.length - 1];
+  return d + `L${f(z[0])} ${f(z[1])}`;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+const add = (parent, tag, c, attrs = {}) => { const e = document.createElementNS(NS, tag); e.setAttribute('class', c); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.append(e); return e; };
+const art = $('art'), gGuide = add(art, 'g', ''), gWire = add(art, 'g', ''), gCap = add(art, 'g', ''), gHit = add(art, 'g', '');
+const guides = [0, 1, 2, 3, 4].map(() => add(gGuide, 'path', 'guide'));
+const wires = TARGETS.map(t => { const g = add(gWire, 'g', 'wire'); return { g, halo: add(g, 'path', 'halo'), und: add(g, 'path', 'und'), run: add(g, 'path', 'run') }; });
+const caps = [0, 1, 2, 3, 4].map(() => add(gCap, 'rect', 'cap', { width: 18, rx: 9 }));
+const ends = Object.keys(EXIT_Y).map(e => add(gCap, 'rect', 'end n-' + e, { width: 16, rx: 8 }));
+const starts = TARGETS.map(() => add(gCap, 'circle', 'start', { r: 7 }));
+const pins = TARGETS.map(() => add(gCap, 'circle', 'pin', { r: 3.6 }));
+const hits = TARGETS.map(t => add(gHit, 'path', 'hitline', { 'data-t': t.id }));
+let shown = null, frame = 0;
+function paint(v) {
+  shown = v;
+  v.lines.forEach((p, i) => {
+    const whole = trace(p);
+    wires[i].halo.setAttribute('d', whole); hits[i].setAttribute('d', whole);
+    wires[i].und.setAttribute('d', trace(p.slice(0, 8)));
+    wires[i].run.setAttribute('d', trace(p.slice(6)));
+    starts[i].setAttribute('cx', p[0]); starts[i].setAttribute('cy', p[1]);
+    pins[i].setAttribute('cx', p[6]); pins[i].setAttribute('cy', p[7]);
+  });
+  const box = (el, [x, a, b], w, pad) => { el.setAttribute('x', x - w / 2); el.setAttribute('y', a - pad); el.setAttribute('height', b - a + pad * 2); };
+  v.caps.forEach((c, k) => box(caps[k], c, 18, 11));
+  v.ends.forEach((c, k) => box(ends[k], c, 16, 8));
+}
+const still = matchMedia('(prefers-reduced-motion:reduce)'), big = matchMedia('(min-width:1200px)');
+function moveTo(to, animate) {
+  cancelAnimationFrame(frame);
+  if (!animate || !shown || still.matches) return paint(to);
+  const from = shown, t0 = performance.now();
+  const mix = (a, b, k) => a.map((r, i) => r.map((x, j) => x + (b[i][j] - x) * k));
+  const tick = t => {
+    const u = Math.min(1, Math.max(0, (t - t0) / 350)), k = u < .5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2;
+    paint(u === 1 ? to : { lines: mix(from.lines, to.lines, k), caps: mix(from.caps, to.caps, k), ends: mix(from.ends, to.ends, k) });
+    if (u < 1) frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+}
+function place(animate) {
+  if (!big.matches) { shown = null; all('.head').forEach(h => { h.style.width = ''; }); return; }
+  const g = layout($('map').clientWidth);
+  all('.head').forEach((h, k) => {
+    h.style.left = g.sx(k) + 'px'; h.style.width = g.step - 6 + 'px';
+    guides[k].setAttribute('d', `M${g.sx(k)} ${h.offsetHeight + 7}V${g.caps[k][1] - 14}`);
+  });
+  all('.tg').forEach((b, i) => { b.style.top = g.rowY(i) + 'px'; });
+  all('.exit').forEach(e => { e.style.top = EXIT_Y[e.dataset.e] - (e.dataset.e === 'px' ? 26 : 21) + 'px'; });
+  moveTo(g, animate);
+}
+
+function explain({ t, d }) {
+  const { s, plan } = now, name = REST[plan.effectiveRest];
+  if (d.net === 'off') return '三个网络都关着，VPN 断开，手机按自己的网络访问。';
+  if (d.at === 0) return '它是私有地址，又没有网络认领，iOS 不让它进隧道，核心看不到这条连接。';
+  if (d.at === 1) return 'Tailscale 排在出站模式和规则之前，任何模式下都一样。';
+  if (d.at === 2) return '这个网段写在 WireGuard 节点里，它的规则排在订阅规则之前，命中即停。';
+  if (d.at === 3) return '其余流量走代理时，登录页固定直连，代理坏了也能登录。';
+  if (plan.effectiveRest !== s.rest) return `前面没有网络认领它。其余流量选的是 ${REST[s.rest]}，但 ${whyDirect(s)}，实际走直连。`;
+  if (d.index === undefined) return '前面没有网络认领它，去向由出站模式决定，不看规则。';
+  if (d.index < plan.rules.length) return plan.effectiveRest === 'proxy' ? `前面没有网络认领它，去向由出站模式「${MODE[s.mode]}」决定，不看订阅规则。` : `前面没有网络认领它，所以按你选的去向走 ${name}，不看订阅规则。`;
+  return d.rule.startsWith('MATCH') ? '前面的规则都没命中，轮到订阅的兜底行。' : '前面没有网络认领它，按订阅规则走。';
+}
+function showPick() {
+  const id = hover || picked, r = now.result.find(x => x.t.id === id);
+  wires.forEach((w, i) => w.g.classList.toggle('dim', !!r && r.i !== i));
+  [...now.result].sort((a, b) => b.d.at - a.d.at || a.i - b.i).forEach(x => gWire.append(wires[x.i].g));
+  if (r) gWire.append(wires[r.i].g);
+  pins.forEach((p, i) => { p.style.opacity = !r || r.i === i ? 1 : .2; });
+  $('pick').innerHTML = r
+    ? `<h3>${r.t.what} <code>${r.t.ip || r.t.domain}</code></h3><p class="where"><span>在「${now.stations[r.d.at][0]}」${r.d.at === 0 ? '离开' : r.d.at === 4 ? '决定去向' : '被认领'}</span>${netTag(r.d.net)}</p><p>命中：${r.d.index === undefined ? r.d.rule : ruleCode(r.d.rule)}</p><p>${tidy(explain(r))}</p>`
+    : '<h3>点一个目标，看它为什么这样走</h3><p>一条连接从左往右过五站，哪一站认领了它，就从哪一站离开。前面认领了，后面就不再看。</p>';
+  all('#rules tr[data-i]').forEach(tr => tr.classList.toggle('hit', !!r && String(r.d.index) === tr.dataset.i));
+}
+const ruleCode = line => `<code class="rule">${line.split(',').map(x => `<span>${x}</span>`).join(',<wbr>')}</code>`;
+function showRules() {
+  const { s, plan, off, result } = now;
+  if (off) { $('rules').innerHTML = '<p>VPN 断开，不发配置。</p>'; return; }
+  const mode = plan.mode ?? s.mode;
+  const to = line => { const p = line.split(','), o = p[0] === 'MATCH' ? p[1] : p[2]; return o === 'DIRECT' ? 'dr' : o === 'TAILSCALE' ? 'ts' : o === '家' ? 'wg' : 'px'; };
+  const row = (line, i, from) => `<tr data-i="${i}"${mode !== 'rule' ? ' class="unused"' : ''}><td>${ruleCode(line)}</td><td>${netTag(to(line))}</td><td>${from}</td></tr>`;
+  $('rules').innerHTML = `<p class="modeline">模式：<b>${MODE[mode]}</b>${plan.mode ? '（App 指定）' : '（你选的，App 不另外指定）'}${mode !== 'rule' ? '，下面的规则这时不起作用' : '，从上到下匹配，命中即停'}</p><table class="rules"><tr><th>规则</th><th>去向</th><th>来源</th></tr>${plan.rules.map((l, i) => row(l, i, 'App 生成')).join('')}${PROFILE.map((l, i) => row(l, plan.rules.length + i, '订阅')).join('')}</table>`;
+}
+function sentence() {
+  const { s, plan, off, result } = now;
+  if (off) return '三个网络都关着，VPN 断开，所有流量走手机当前的网络。';
+  const groups = ['ts', 'wg', 'px', 'dr', 'no'].map(k => [k, result.filter(r => r.d.net === k).map(r => SHORT[r.t.id])]).filter(g => g[1].length);
+  const say = groups.map(([k, names]) => names.join('、') + (k === 'no' ? '不进隧道' : k === 'dr' ? '直连' : `走 ${NETS[k][1]}`)).join('；') + '。';
+  return tidy((plan.effectiveRest !== s.rest ? `其余流量选的是 ${REST[s.rest]}，但 ${whyDirect(s)}，实际走直连。` : '') + say);
+}
+function render(animate = true) {
+  now = compute();
+  const { s, plan, off, result, stations } = now;
+  const preset = SCENES.flatMap(g => g[1]).find(x => x[0] === scene);
+  $('verdict').textContent = preset ? preset[2] : sentence();
+  all('#scenes button').forEach(b => b.setAttribute('aria-pressed', b.textContent === scene));
+  $('heads').innerHTML = stations.map(([name, why, on]) => `<div class="head${on ? '' : ' ghost'}"><b>${name}</b><span>${why}</span></div>`).join('');
+  result.forEach(({ t, d }, i) => {
+    const b = $('targets').children[i], c = cls(d.net), pos = k => (k + .5) * 20;
+    b.className = 'tg n-' + c; b.setAttribute('aria-pressed', picked === t.id);
+    b.querySelector('.mini').innerHTML = `<i class="a" style="width:${pos(d.at)}%"></i><i class="z" style="left:${pos(d.at)}%"></i>` + stations.map((st, k) => `<i class="s ${k === d.at ? 'here' : k > d.at ? 'past' : st[2] ? '' : 'ghost'}" style="left:${pos(k)}%"></i>`).join('');
+    b.querySelector('.res').innerHTML = netTag(d.net);
+    b.querySelector('.say').textContent = `，${d.net === 'no' || d.net === 'off' ? '' : '走'}${NETS[d.net][1]}，在${stations[d.at][0]}这一站决定`;
+    wires[i].g.setAttribute('class', 'wire n-' + c); pins[i].setAttribute('class', 'pin n-' + c);
+  });
+  all('.exit').forEach(e => {
+    const k = e.dataset.e, got = result.filter(r => exitOf(r) === k).map(r => r.t.id), on = { ts: s.onTs, wg: s.onWg, px: s.onPx }[k] ?? true;
+    const miss = TARGETS.find(t => !got.includes(t.id));
+    e.classList.toggle('off', !on);
+    e.querySelector('.e-in').textContent = !on ? '已关闭' : got.length === 6 ? '全部走手机当前的网络' : got.length === 5 ? `除${/^T/.test(SHORT[miss.id]) ? ' ' : ''}${SHORT[miss.id]}外都到这里` : got.length ? got.map(id => SHORT[id]).join('、') : '此刻没有流量到这里';
+  });
+  ends.forEach((el, i) => el.classList.toggle('idle', !result.some(r => exitOf(r) === Object.keys(EXIT_Y)[i])));
+  caps.forEach((el, k) => el.classList.toggle('ghost', !stations[k][2]));
+  art.classList.toggle('alloff', off);
+  $('noName').textContent = off ? 'VPN 断开' : '不进隧道';
+  const inert = plan.effectiveRest !== 'proxy';
+  $('modes').disabled = inert; $('modeName').textContent = inert ? '出站模式不起作用' : '出站模式';
+  showRules(); showPick(); place(animate);
+}
+
+$('scenes').innerHTML = SCENES.map(([title, list]) => `<div role="group" aria-label="${title}"><h2>${title}</h2>${list.map(x => `<button type="button">${x[0]}</button>`).join('')}</div>`).join('');
+$('targets').innerHTML = TARGETS.map(t => `<button type="button" class="tg" data-t="${t.id}"><span class="nm"><b>${t.what}</b><code>${t.ip || t.domain}</code></span><span class="mini" aria-hidden="true"></span><span class="res" aria-hidden="true"></span><span class="vh say"></span></button>`).join('');
+$('scenes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  scene = b.textContent;
+  writeState({ ...USUAL, ...SCENES.flatMap(g => g[1]).find(x => x[0] === scene)[1] });
+  render();
+});
+all('.exits input').forEach(el => el.addEventListener('change', () => { scene = null; render(); }));
+const choose = id => { picked = picked === id ? null : id; hover = null; all('.tg').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === picked)); showPick(); };
+const peek = id => { if (hover !== id) { hover = id; showPick(); } };
+for (const root of [$('targets'), gHit]) {
+  root.addEventListener('click', e => { const el = e.target.closest('[data-t]'); if (el) choose(el.dataset.t); });
+  root.addEventListener('pointerover', e => { const el = e.target.closest('[data-t]'); if (el && e.pointerType === 'mouse') peek(el.dataset.t); });
+  root.addEventListener('pointerout', () => peek(null));
+}
+$('targets').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) peek(e.target.dataset.t); });
+$('targets').addEventListener('focusout', () => peek(null));
+new ResizeObserver(() => place(false)).observe($('map'));
+render(false);
+/* ==== 其他各节的图 ==== */
+const way = inside => `<div class="way${inside ? ' in' : ''}"><svg aria-hidden="true"><use href="#g-${inside ? 'in' : 'out'}"/></svg>${inside ? '进隧道' : '不进'}</div>`;
+$('sysTable').innerHTML = '<thead><tr><td></td><th scope="col">默认</th><th scope="col">其余流量实际走 WireGuard</th><th scope="col">关掉「绕过私有路由地址」</th></tr></thead><tbody>' + [
+  ['公网 IPv4', 1, 1, 1], ['<code>10.0.0.0/8</code>', 0, 1, 1], ['<code>172.16.0.0/12</code>', 0, 1, 1], ['<code>192.168.0.0/16</code>', 0, 1, 1],
+  ['<code>169.254.0.0/16</code>', 0, 0, 1], ['WireGuard 接管的网段', 1, 1, 1], ['Tailscale 已接受的子网', 1, 1, 1]
+].map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map(c => `<td>${way(c)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+
+const FATE = { go: '不断线', re: '重连一次', end: 'VPN 断开' };
+$('fate').innerHTML = '<thead class="vh"><tr><th scope="col">操作</th><th scope="col">结果</th><th scope="col">原因</th></tr></thead><tbody>' + [
+  ['改出站模式、开关代理、改规则等一般改动', 'go', '重发配置，再改一次模式'],
+  ['其余流量在代理和直连之间切换', 'go', '系统路由不变'],
+  ['其余流量切到或切出 WireGuard', 're', '私有地址进不进隧道变了'],
+  ['其余流量切到或切出 Tailscale，且没开 IPv6', 're', '要不要接管 IPv6 变了'],
+  ['开或关 WireGuard，且它接管了私有网段', 're', '排除地址变了'],
+  ['开或关 Tailscale', 're', '固定重连'],
+  ['Tailscale 新出现已接受的子网', 're', '子网要从排除地址里扣掉。子网减少只记下，下次启动生效'],
+  ['三个网络都关', 'end', '没有要接的流量']
+].map(([what, k, why]) => `<tr><th scope="row">${what}</th><td><div class="fl ${k}"><i></i><i></i></div><b>${FATE[k]}</b></td><td>${why}</td></tr>`).join('') + '</tbody>';
+
+const clock = (title, max, ticks, rows, wall) => `<figure class="clock"><figcaption>${title}</figcaption><div class="plot">${ticks.map(t => `<i class="tick" style="left:${t / max * 100}%"><span>${t}</span></i>`).join('')}${wall ? `<i class="wall" style="left:${wall[0] / max * 100}%"><span>${wall[1]}</span></i>` : ''}${rows.map(([name, sec, note, extra]) => `<div class="bar"><p><b>${name}</b> ${note}</p><div><i style="width:${sec / max * 100}%"></i>${extra ? `<i class="more" style="width:${extra / max * 100}%"></i>` : ''}</div></div>`).join('')}</div></figure>`;
+$('clocks').innerHTML = clock('启动，横轴 0–120 秒', 120, [0, 30, 60, 90, 120], [
+  ['正常启动', .5, '约 0.5 秒'], ['扩展', 45, '45 秒，加清理 5 秒', 5], ['App', 88, '88 秒，含自动再启动一次'], ['界面', 115, '115 秒']
+], [60, '系统给扩展 60 秒']) + clock('停止，横轴 0–24 秒', 24, [0, 6, 12, 18, 24], [
+  ['Tailscale', 10, '10 秒'], ['引擎', 11, '11 秒'], ['扩展', 16, '16 秒'], ['App', 19, '19 秒'], ['界面', 22, '22 秒']
+]);
+
+const MARK = { full: '通过', half: '部分', none: '没有记录', fail: '试了没通过' };
+$('proof').innerHTML = '<thead><tr><td></td><th scope="col">电脑上<small>build 11，主要跑真实核心</small></th><th scope="col">真机<small>build 2–3</small></th><th scope="col" class="gap">真机<small>build 11</small></th></tr></thead><tbody>' + [
+  ['规则与三网组合', 'full', '78 个场景；App 与扩展的规则 81 种组合一致', 'half', '只测了三个同开'],
+  ['WireGuard 连接', 'full', '节点注入 25 项', 'full', '网关通，出外网 181 ms'],
+  ['WireGuard 家里网段', 'full', '27 项', 'none', ''],
+  ['代理', 'half', '用 SOCKS5 测的，vless 只是占位', 'half', 'vless 能打开网站；代理是否可用以节点延迟测试为准'],
+  ['直连', 'full', '含在三网场景里', 'full', '0.1 秒打开网站'],
+  ['Tailscale 数据', 'none', '没测，认领是模拟的', 'half', '运行中；设备连通性没有全部验证'],
+  ['Tailscale 登录', 'none', '没测真实登录', 'none', ''],
+  ['Hysteria2', 'none', '没有可用的测试服务器', 'fail', '抽测超时，原因未定位'],
+  ['系统 VPN 收发包', 'none', '没测', 'half', '从 App 里测通'],
+  ['快捷指令切模式', 'full', '96 次', 'none', ''],
+  ['内存', 'half', '有修复的测试，不量真机内存', 'full', '修好暴涨断线；连约 10 分钟，扩展进程没换过'],
+  ['首页 CPU', 'half', '之后改了代码，只有静态检查', 'fail', 'build 3 仍占约三分之一个核']
+].map(([name, a, an, b, bn]) => `<tr><th scope="row">${name}</th>${[[a, an, ''], [b, bn, ''], ['none', '', ' class="gap"']].map(([k, note, c]) => `<td${c}><i class="m ${k}"></i><span class="vh">${MARK[k]}。</span><span>${note}</span></td>`).join('')}</tr>`).join('') + '</tbody>';
+
+$('forks').innerHTML = [
+  ['直接访问 IP', '', 'ts'], ['访问域名', 'WireGuard 写了具体网段', 'ts'], ['访问域名', 'WireGuard 只有 <code>0.0.0.0/0</code>，且其余流量走 WireGuard', 'wg']
+].map(([a, b, k]) => {
+  const arm = (n, y) => `<path class="arm ${n === k ? 'yes n-' + n : ''}" d="M70 34h14c12 0 14 ${y} 28 ${y}h88"/>`, up = ['ts', -20], down = ['wg', 20];
+  return `<div class="fork"><p><b>${a}</b><span>${b}</span></p><svg viewBox="0 0 206 68" aria-hidden="true">${(k === 'ts' ? [down, up] : [up, down]).map(x => arm(...x)).join('')}<path class="stem" d="M8 34h62"/><circle class="start" cx="70" cy="34" r="7"/></svg><p class="to"><span class="${k === 'ts' ? 'yes' : ''}">${netTag('ts')}</span><span class="${k === 'wg' ? 'yes' : ''}">${netTag('wg')}</span></p><span class="vh">走 ${NETS[k][1]}</span></div>`;
+}).join('');
+
+const links = all('nav a'), marks = links.map(a => document.querySelector(a.getAttribute('href')));
+function spy() {
+  const first = document.querySelector('.first').getBoundingClientRect().top;
+  let at = 0;
+  marks.forEach((m, i) => { if (i && m.getBoundingClientRect().top < innerHeight * .35) at = i; });
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) at = marks.length - 1;
+  links.forEach((a, i) => i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+  $('here').textContent = first < 70 ? links[at].textContent : '';
+}
+addEventListener('scroll', spy, { passive: true });
+const syncToc = () => { $('toc').open = big.matches; };
+big.addEventListener('change', syncToc); syncToc(); spy();
+$('toc').addEventListener('click', e => { if (e.target.closest('a') && !big.matches) $('toc').open = false; });
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "images": [
+    {
+      "filename": "B5-B5-line-art.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

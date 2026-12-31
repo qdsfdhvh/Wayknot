@@ -1,0 +1,20 @@
+diff --git a/vendor/tailscale/net/dns/manager.go b/vendor/tailscale/net/dns/manager.go
+index c572afe..b09f47d 100644
+--- a/vendor/tailscale/net/dns/manager.go
++++ b/vendor/tailscale/net/dns/manager.go
+@@ -489,6 +489,15 @@ func (m *Manager) compileConfig(cfg Config) (rcfg resolver.Config, ocfg OSConfig
+ 	// that the DNS configuration has changed via [RecompileDNSConfig].
+ 	base, err := m.os.GetBaseConfig()
+ 	if err != nil {
++		// Concord: an embedded node run without any OS DNS configurator (tsnet
++		// on iOS) has no base config to read. The host does not install system
++		// DNS anyway; what matters is that the resolver config is accepted, so
++		// the installed config is published (mesh netmap digest) and the node
++		// leaves NeedsLogin once it is Running.
++		if isNoopManager(m.os) {
++			m.health.SetHealthy(OSConfigurationReadWarnable)
++			return rcfg, ocfg, nil
++		}
+ 		if errors.Is(err, ErrGetBaseConfigNoResolvers) {
+ 			m.health.SetHealthy(OSConfigurationReadWarnable)
+ 			m.health.SetUnhealthy(EmptyBaseConfigWarnable, nil)
