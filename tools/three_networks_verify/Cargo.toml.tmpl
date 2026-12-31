@@ -17,6 +17,7 @@ ipnetwork = "0.21"
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
+tracing = "0.1"
 
 [patch.crates-io]
 cpufeatures = { path = "__UPSTREAM_ROOT__/vendor/cpufeatures" }

@@ -75,8 +75,14 @@
  * from arm64e system frameworks and ARE signed. */
 #define CONCORD_VA_MASK 0x0000007FFFFFFFFFULL
 
+/* Only arm64 pointers are signed. x86_64 (Intel Mac tests, Intel
+ * simulator) has 47-bit addresses, which the mask would truncate. */
 static uint64_t concord_strip_pac(uint64_t address) {
+#if defined(__arm64__)
     return address & CONCORD_VA_MASK;
+#else
+    return address;
+#endif
 }
 
 /* Strips the pointer-authentication code from a return address.

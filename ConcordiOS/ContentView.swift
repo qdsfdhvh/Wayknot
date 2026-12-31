@@ -466,7 +466,79 @@ struct ContentView: View {
         })
     }
 
+    // The root chain is split into separately typed pieces: as one
+    // expression it exceeds the type checker's limit on CI (Xcode 26.3).
     var body: some View {
+        themedShell
+        .task { await prepareOnLaunch() }
+        // v0.2.193 (J7): the client.mode / scenePhase /
+        // selectedTab onChanges live in ContentTickLifecycleView
+        // now — they are the only TrafficStore / ProxyStore
+        // touches in this root, and they subscribed the whole
+        // tab container to the 1 s tick.
+        // v0.2.111 (DNS freeze, TOCTOU): while the DNS sheet is
+        // open, DnsStore defers background publishes — a publish
+        // landing mid-presentation is a freeze suspect. The flag
+        // is checked at publish time inside refresh(), so even a
+        // refresh already in flight when the user taps defers.
+        // Closing the sheet applies the newest deferred result.
+        .onChange(of: statsDestination) { _, destination in
+            dnsStore.setPublishSuspended(destination == .dns)
+        }
+        // NOTE (audit A1): a node picked while the VPN was off is
+        // applied on the tunnel-connected edge by ProxyStore's own
+        // tunnel-status subscription (applyPendingSelectionsOnConnect,
+        // with a bounded retry) — there is deliberately NO second
+        // trigger here. An earlier .onChange(of: isRunning) trigger
+        // fired the same refresh on the .connecting edge too, racing
+        // the subscription's own refresh.
+        .onChange(of: settingsStore.autoUpdateProfiles) { _, enabled in
+            // S8: keep the due-update gate in sync when the user
+            // flips the switch in Settings while the app runs.
+            profileStore.globalAutoUpdateEnabled = enabled
+        }
+        // v0.2.175 (S3): the per-second events poll is gone — the
+        // two .onReceive handlers that used to live here ran
+        // refresh() on every TrafficStore publish (up to 3–4×/s
+        // with traffic flowing), each doing a snapshot read +
+        // 500-event merge on the main actor. EventStore.refresh()
+        // still detects new `scriptNotification` entries and raises
+        // the banner; it now runs once when the Dashboard appears
+        // (onChange of selectedTab above), on pull-to-refresh, and
+        // on the launch entry task. The banner host lives in
+        // ScriptNotificationBanner.swift.
+        // v0.2.86 item 4: the banner mount point — exactly one
+        // overlay at the ContentView root, above the sliding tab
+        // container; the banner UI itself lives in
+        // ScriptNotificationBanner.swift, NOT here.
+        .overlay(alignment: .top) {
+            ScriptNotificationBannerHost()
+        }
+        // v0.2.111 (DNS freeze) / v0.2.113 (Connections freeze):
+        // the stats destinations as custom overlay bottom sheets
+        // at the root — attached after the tab bar in Z-order, so
+        // they render ABOVE the floating tab bar exactly like the
+        // system sheets did. Same content (DnsQueriesView mode
+        // .sheet / ConnectionsView sheetChrome), same 28pt corners,
+        // same detents (0.5625 / 0.9), same dim, drag-down-to-
+        // dismiss, tap-dim-to-dismiss, ✕ dismiss. UNTESTED
+        // HYPOTHESIS: the system .sheet presentation path is a
+        // freeze suspect on iOS 17.6.1 — this bypasses it. DNS is
+        // CONFIRMED fixed on-device (user 2026-11-25: "DNS查询现在
+        // 不卡死了"); .live / .recent are not proven until they
+        // hold on-device.
+        // v0.2.124 (服务状态 freeze): the services card joins
+        // them. The 123 diagnostic proved the sheet appeared and
+        // the probe was skipped, and a static trace proves the
+        // SwiftUI body cannot loop (it writes no state), so the
+        // spin is in the UIKit sheet layout layer — the same fix
+        // that already cured the identical DNS / .live / .recent
+        // freezes. ServiceStatusSheet is unchanged inside.
+        .overlay { statsOverlay }
+        .animation(.easeOut(duration: 0.3), value: statsDestination != nil)
+    }
+
+    private var barStyleShell: some View {
         Group {
             if themeStore.navBarStyle == .docked {
                 // Docked: the same sliding/fading page container as
@@ -587,6 +659,10 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private var themedShell: some View {
+        barStyleShell
         // v0.2.167 (B): animate the tab bar sliding away / back
         // on push / pop (both the floating overlay above and the
         // docked safeAreaInset below).
@@ -621,202 +697,142 @@ struct ContentView: View {
         // it appears with the root and fills the channel before
         // the launch .task below reaches the tick start.
         .background { ContentTickLifecycleView(actions: lifecycleActions, selectedTab: selectedTab, onSelectTab: { selectTab($0) }) }
-        .task {
-            // v0.2.174 (D4): launch heartbeat — the view appeared.
-            LaunchHeartbeat.mark("content-view-appeared")
-            // S2 (config B2): make sure the shared files the
-            // extension reads (dns.json / sniffer.json /
-            // general.json / tunnel.json / mitm.json) exist before
-            // anything boots the core — a fresh install without
-            // them makes the core run its own defaults (DNS
-            // disabled) instead of the UI's. Only missing files
-            // are written; existing ones are never overwritten.
-            // v0.2.169: file writes on a background Task (see
-            // TunnelManager.startTunnel). A fresh store is created
-            // inside the detached Task so nothing non-Sendable
-            // crosses the boundary; at launch no in-memory change
-            // can exist yet, so the persisted values are current.
-            await Task.detached { SettingsStore().ensureSharedFilesExist() }.value
-            // Load the first snapshot for every page once, like FlClash
-            // does when the home page mounts.
-            connectionStore.onSnapshot = { connections, at in
-                let wireGuardNodes = Set(NetworkStore.shared.wireGuardNodes.map(\.name))
-                let samples = connections.map {
-                    NetworkAttribution.ConnectionSample(
-                        id: $0.id, up: $0.upload, down: $0.download,
-                        proxy: $0.proxy, chains: $0.chains,
-                        wireGuardNodes: wireGuardNodes)
-                }
-                NetworkRateStore.shared.consume(samples, at: at)
+    }
+
+    @MainActor
+    private func prepareOnLaunch() async {
+        // v0.2.174 (D4): launch heartbeat — the view appeared.
+        LaunchHeartbeat.mark("content-view-appeared")
+        // S2 (config B2): make sure the shared files the
+        // extension reads (dns.json / sniffer.json /
+        // general.json / tunnel.json / mitm.json) exist before
+        // anything boots the core — a fresh install without
+        // them makes the core run its own defaults (DNS
+        // disabled) instead of the UI's. Only missing files
+        // are written; existing ones are never overwritten.
+        // v0.2.169: file writes on a background Task (see
+        // TunnelManager.startTunnel). A fresh store is created
+        // inside the detached Task so nothing non-Sendable
+        // crosses the boundary; at launch no in-memory change
+        // can exist yet, so the persisted values are current.
+        await Task.detached { SettingsStore().ensureSharedFilesExist() }.value
+        // Load the first snapshot for every page once, like FlClash
+        // does when the home page mounts.
+        connectionStore.onSnapshot = { connections, at in
+            let wireGuardNodes = Set(NetworkStore.shared.wireGuardNodes.map(\.name))
+            let samples = connections.map {
+                NetworkAttribution.ConnectionSample(
+                    id: $0.id, up: $0.upload, down: $0.download,
+                    proxy: $0.proxy, chains: $0.chains,
+                    wireGuardNodes: wireGuardNodes)
             }
-            NetworkRateStore.shared.isActive = (selectedTab == .home || selectedTab == .networks) && scenePhase == .active
-            await lifecycleActions.refreshProxy()
-            await ruleStore.refresh()
-            await connectionStore.refresh()
-            await logStore.refresh()
-            lifecycleActions.startTrafficTick()
-            // Sync the subscription-download flags into ProfileStore
-            // (they live in SettingsStore's saved blob).
-            profileStore.checkCertificate = settingsStore.checkCertificate
-            profileStore.autoCloseConnections = settingsStore.autoCloseConnections
-            // S8: the global auto-update switch for
-            // updateDueProfiles(), synced the same way.
-            profileStore.globalAutoUpdateEnabled = settingsStore.autoUpdateProfiles
-            // "自动更新订阅" is a real switch now: update only the
-            // URL profiles that are actually due (global switch +
-            // per-profile switch + interval), not every profile on
-            // every launch (S8: updateAll() updated all of them).
-            if settingsStore.autoUpdateProfiles {
-                await profileStore.updateDueProfiles()
-            }
-            // S8: 20-minute timer (FlClash auto-update scheduler):
-            // re-check due profiles while the app stays open.
-            // updateDueProfiles() itself refuses to do anything
-            // while the global switch is off, so no extra gating
-            // is needed here.
-            profileUpdateTimer = Timer.publish(every: 1200, on: .main, in: .common)
-                .autoconnect()
-                .sink { _ in
-                    Task {
-                        await profileStore.updateDueProfiles()
-                        // v0.2.157: same timer drives the provider
-                        // auto-update; updateDueProviders self-gates
-                        // on the geo switch, like updateDueProfiles
-                        // self-gates on the profile switch.
-                        let changed = await clashProviderStore.updateDueProviders()
-                        for id in changed {
-                            await profileStore.reapplyActiveForRuleProviderRecord(id: id, label: clashProviderStore.provider(id: id)?.label ?? "")
-                        }
-                    }
-                }
-            // Geo auto-update (ResourcesView setting): refresh the
-            // three Geo databases when the interval has elapsed.
-            if geoAutoUpdate {
-                let last = UserDefaults.standard.double(forKey: "ConcordiOS.geoLastUpdate")
-                if last == 0 || Date().timeIntervalSince1970 - last > geoAutoUpdateHours * 3600 {
-                    // Audit B9: stamp the update time only when all
-                    // three kinds actually succeeded. geoUpdate
-                    // reports through lastError (nil on success, set
-                    // on failure — e.g. VPN off -> notRunning), so a
-                    // failed kind must not stamp the time, or the
-                    // 24 h interval would suppress the retry.
-                    var geoAllSucceeded = true
-                    for kind in ["MMDB", "ASN", "GEOSITE"] {
-                        await ruleStore.geoUpdate(kind: kind)
-                        if ruleStore.lastError != nil { geoAllSucceeded = false }
-                    }
-                    if geoAllSucceeded {
-                        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "ConcordiOS.geoLastUpdate")
+            NetworkRateStore.shared.consume(samples, at: at)
+        }
+        NetworkRateStore.shared.isActive = (selectedTab == .home || selectedTab == .networks) && scenePhase == .active
+        await lifecycleActions.refreshProxy()
+        await ruleStore.refresh()
+        await connectionStore.refresh()
+        await logStore.refresh()
+        lifecycleActions.startTrafficTick()
+        // Sync the subscription-download flags into ProfileStore
+        // (they live in SettingsStore's saved blob).
+        profileStore.checkCertificate = settingsStore.checkCertificate
+        profileStore.autoCloseConnections = settingsStore.autoCloseConnections
+        // S8: the global auto-update switch for
+        // updateDueProfiles(), synced the same way.
+        profileStore.globalAutoUpdateEnabled = settingsStore.autoUpdateProfiles
+        // "自动更新订阅" is a real switch now: update only the
+        // URL profiles that are actually due (global switch +
+        // per-profile switch + interval), not every profile on
+        // every launch (S8: updateAll() updated all of them).
+        if settingsStore.autoUpdateProfiles {
+            await profileStore.updateDueProfiles()
+        }
+        // S8: 20-minute timer (FlClash auto-update scheduler):
+        // re-check due profiles while the app stays open.
+        // updateDueProfiles() itself refuses to do anything
+        // while the global switch is off, so no extra gating
+        // is needed here.
+        profileUpdateTimer = Timer.publish(every: 1200, on: .main, in: .common)
+            .autoconnect()
+            .sink { _ in
+                Task {
+                    await profileStore.updateDueProfiles()
+                    // v0.2.157: same timer drives the provider
+                    // auto-update; updateDueProviders self-gates
+                    // on the geo switch, like updateDueProfiles
+                    // self-gates on the profile switch.
+                    let changed = await clashProviderStore.updateDueProviders()
+                    for id in changed {
+                        await profileStore.reapplyActiveForRuleProviderRecord(id: id, label: clashProviderStore.provider(id: id)?.label ?? "")
                     }
                 }
             }
-            // Auto-run: start the VPN on launch when the user asked
-            // for it and a profile is ready.
-            await lifecycleActions.autoRunIfNeeded()
-            // v0.2.157: scheduled ClashProvider auto-update
-            // (upstream resources.dart autoUpdate — same launch +
-            // 20-minute timer as profiles, gated on the geo
-            // auto-update switch + interval inside
-            // updateDueProviders). Changed records re-apply the
-            // active profile when it references them (a no-op
-            // otherwise); failures surface in
-            // clashProviderStore.lastAutoUpdateError, shown on the
-            // Providers page. It runs AFTER the auto-run toggle
-            // (behaviour-audit B2): upstream fires autoUpdate
-            // unawaited after startCore, so it can never delay
-            // startup — awaiting serial provider downloads (up to
-            // 30 s each) before the toggle delayed VPN auto-start
-            // by up to 30 s × N due providers. (The profile
-            // update above is still awaited before the toggle —
-            // pre-existing S8 behaviour, not changed here.)
-            if geoAutoUpdate {
-                let changed = await clashProviderStore.updateDueProviders()
-                for id in changed {
-                    await profileStore.reapplyActiveForRuleProviderRecord(id: id, label: clashProviderStore.provider(id: id)?.label ?? "")
+        // Geo auto-update (ResourcesView setting): refresh the
+        // three Geo databases when the interval has elapsed.
+        if geoAutoUpdate {
+            let last = UserDefaults.standard.double(forKey: "ConcordiOS.geoLastUpdate")
+            if last == 0 || Date().timeIntervalSince1970 - last > geoAutoUpdateHours * 3600 {
+                // Audit B9: stamp the update time only when all
+                // three kinds actually succeeded. geoUpdate
+                // reports through lastError (nil on success, set
+                // on failure — e.g. VPN off -> notRunning), so a
+                // failed kind must not stamp the time, or the
+                // 24 h interval would suppress the retry.
+                var geoAllSucceeded = true
+                for kind in ["MMDB", "ASN", "GEOSITE"] {
+                    await ruleStore.geoUpdate(kind: kind)
+                    if ruleStore.lastError != nil { geoAllSucceeded = false }
+                }
+                if geoAllSucceeded {
+                    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "ConcordiOS.geoLastUpdate")
                 }
             }
-            // v0.2.174 (D4): launch prepare finished.
-            LaunchHeartbeat.mark("prepare-done")
         }
-        // v0.2.193 (J7): the client.mode / scenePhase /
-        // selectedTab onChanges live in ContentTickLifecycleView
-        // now — they are the only TrafficStore / ProxyStore
-        // touches in this root, and they subscribed the whole
-        // tab container to the 1 s tick.
-        // v0.2.111 (DNS freeze, TOCTOU): while the DNS sheet is
-        // open, DnsStore defers background publishes — a publish
-        // landing mid-presentation is a freeze suspect. The flag
-        // is checked at publish time inside refresh(), so even a
-        // refresh already in flight when the user taps defers.
-        // Closing the sheet applies the newest deferred result.
-        .onChange(of: statsDestination) { _, destination in
-            dnsStore.setPublishSuspended(destination == .dns)
-        }
-        // NOTE (audit A1): a node picked while the VPN was off is
-        // applied on the tunnel-connected edge by ProxyStore's own
-        // tunnel-status subscription (applyPendingSelectionsOnConnect,
-        // with a bounded retry) — there is deliberately NO second
-        // trigger here. An earlier .onChange(of: isRunning) trigger
-        // fired the same refresh on the .connecting edge too, racing
-        // the subscription's own refresh.
-        .onChange(of: settingsStore.autoUpdateProfiles) { _, enabled in
-            // S8: keep the due-update gate in sync when the user
-            // flips the switch in Settings while the app runs.
-            profileStore.globalAutoUpdateEnabled = enabled
-        }
-        // v0.2.175 (S3): the per-second events poll is gone — the
-        // two .onReceive handlers that used to live here ran
-        // refresh() on every TrafficStore publish (up to 3–4×/s
-        // with traffic flowing), each doing a snapshot read +
-        // 500-event merge on the main actor. EventStore.refresh()
-        // still detects new `scriptNotification` entries and raises
-        // the banner; it now runs once when the Dashboard appears
-        // (onChange of selectedTab above), on pull-to-refresh, and
-        // on the launch entry task. The banner host lives in
-        // ScriptNotificationBanner.swift.
-        // v0.2.86 item 4: the banner mount point — exactly one
-        // overlay at the ContentView root, above the sliding tab
-        // container; the banner UI itself lives in
-        // ScriptNotificationBanner.swift, NOT here.
-        .overlay(alignment: .top) {
-            ScriptNotificationBannerHost()
-        }
-        // v0.2.111 (DNS freeze) / v0.2.113 (Connections freeze):
-        // the stats destinations as custom overlay bottom sheets
-        // at the root — attached after the tab bar in Z-order, so
-        // they render ABOVE the floating tab bar exactly like the
-        // system sheets did. Same content (DnsQueriesView mode
-        // .sheet / ConnectionsView sheetChrome), same 28pt corners,
-        // same detents (0.5625 / 0.9), same dim, drag-down-to-
-        // dismiss, tap-dim-to-dismiss, ✕ dismiss. UNTESTED
-        // HYPOTHESIS: the system .sheet presentation path is a
-        // freeze suspect on iOS 17.6.1 — this bypasses it. DNS is
-        // CONFIRMED fixed on-device (user 2026-11-25: "DNS查询现在
-        // 不卡死了"); .live / .recent are not proven until they
-        // hold on-device.
-        // v0.2.124 (服务状态 freeze): the services card joins
-        // them. The 123 diagnostic proved the sheet appeared and
-        // the probe was skipped, and a static trace proves the
-        // SwiftUI body cannot loop (it writes no state), so the
-        // spin is in the UIKit sheet layout layer — the same fix
-        // that already cured the identical DNS / .live / .recent
-        // freezes. ServiceStatusSheet is unchanged inside.
-        .overlay {
-            if statsDestination == .services {
-                ServiceStatusSheetOverlay(onDismiss: { statsDestination = nil })
-            } else if let destination = statsDestination,
-                      destination == .live || destination == .recent || destination == .dns {
-                // The DNS stat opens the Requests page on its DNS segment
-                // (upstream has no standalone DNS page — v0.2.146).
-                ConnectionsSheetOverlay(
-                    feed: destination == .live ? .live : .recent,
-                    segment: destination == .dns ? .dns : nil,
-                    onDismiss: { statsDestination = nil }
-                )
-                .id(destination)
+        // Auto-run: start the VPN on launch when the user asked
+        // for it and a profile is ready.
+        await lifecycleActions.autoRunIfNeeded()
+        // v0.2.157: scheduled ClashProvider auto-update
+        // (upstream resources.dart autoUpdate — same launch +
+        // 20-minute timer as profiles, gated on the geo
+        // auto-update switch + interval inside
+        // updateDueProviders). Changed records re-apply the
+        // active profile when it references them (a no-op
+        // otherwise); failures surface in
+        // clashProviderStore.lastAutoUpdateError, shown on the
+        // Providers page. It runs AFTER the auto-run toggle
+        // (behaviour-audit B2): upstream fires autoUpdate
+        // unawaited after startCore, so it can never delay
+        // startup — awaiting serial provider downloads (up to
+        // 30 s each) before the toggle delayed VPN auto-start
+        // by up to 30 s × N due providers. (The profile
+        // update above is still awaited before the toggle —
+        // pre-existing S8 behaviour, not changed here.)
+        if geoAutoUpdate {
+            let changed = await clashProviderStore.updateDueProviders()
+            for id in changed {
+                await profileStore.reapplyActiveForRuleProviderRecord(id: id, label: clashProviderStore.provider(id: id)?.label ?? "")
             }
         }
-        .animation(.easeOut(duration: 0.3), value: statsDestination != nil)
+        // v0.2.174 (D4): launch prepare finished.
+        LaunchHeartbeat.mark("prepare-done")
+    }
+
+    @ViewBuilder
+    private var statsOverlay: some View {
+        if statsDestination == .services {
+            ServiceStatusSheetOverlay(onDismiss: { statsDestination = nil })
+        } else if let destination = statsDestination,
+                  destination == .live || destination == .recent || destination == .dns {
+            // The DNS stat opens the Requests page on its DNS segment
+            // (upstream has no standalone DNS page — v0.2.146).
+            ConnectionsSheetOverlay(
+                feed: destination == .live ? .live : .recent,
+                segment: destination == .dns ? .dns : nil,
+                onDismiss: { statsDestination = nil }
+            )
+            .id(destination)
+        }
     }
 
     /// The four tabs (shared by the floating and docked bar styles).

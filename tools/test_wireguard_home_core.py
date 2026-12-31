@@ -161,12 +161,15 @@ def shorten_refresh(path, seconds):
 
 
 def run(binary, folder):
+    done = None
     try:
         done = subprocess.run(['sandbox-exec', '-f', str(folder.parent / 'loopback.sb'), str(binary), str(folder / 'scenario.json')],
                               capture_output=True, text=True, timeout=150)
         return json.loads(done.stdout.strip().splitlines()[-1])
     except (subprocess.TimeoutExpired, IndexError, ValueError) as error:
-        return {'crash': repr(error)[:300], 'probes': []}
+        # A core that dies prints nothing; its stderr says why (a port taken, a panic).
+        said = f' exit {done.returncode}: {done.stderr[-600:]}' if done else ''
+        return {'crash': repr(error)[:300] + said, 'probes': []}
 
 
 def main():

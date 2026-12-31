@@ -167,11 +167,22 @@ def build(directory, name, sources):
         path = folder / f'{key}.swift'
         path.write_text(text, encoding='utf-8')
         paths.append(str(path))
-    binary = folder / 'tests'
+    # UserDefaults belong to the executable's name, and these run side by
+    # side: a shared name lets one overwrite the jobs another is waiting on.
+    binary = folder / f'{directory.name}-{name}'
     result = subprocess.run(['swiftc', '-swift-version', '5', '-parse-as-library', '-suppress-warnings',
                              *map(str, FIXED), *paths, '-o', str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, f'{name}\n{result.stderr}'
     return binary
+
+
+def execute(binary, arguments, timeout):
+    try:
+        return subprocess.run([str(binary), *arguments], capture_output=True, text=True, timeout=timeout)
+    finally:
+        subprocess.run(['defaults', 'delete', binary.name], capture_output=True)
+        # `defaults delete` leaves an empty file behind.
+        (Path.home() / 'Library/Preferences' / f'{binary.name}.plist').unlink(missing_ok=True)
 
 
 SOURCES = {'store': store, 'login': login, 'stubs': stubs,
@@ -186,14 +197,13 @@ with tempfile.TemporaryDirectory(prefix='wayknot-queue-') as temporary:
         for key, pairs in changes.items():
             for new, old in pairs:
                 sources[key] = replace(sources[key], new, old)
-        run = subprocess.run([str(build(directory, f'old{index}', sources)), test],
-                             capture_output=True, text=True, timeout=60)
+        run = execute(build(directory, f'old{index}', sources), [test], timeout=60)
         assert run.returncode != 0, f'old code passes: {label}'
         return f'REVERSE OK ({label}): {run.stderr.strip().splitlines()[-1]}'
 
     with ThreadPoolExecutor(4) as pool:
         old = pool.map(check, enumerate(OLD_BUGS))
-        current = subprocess.run([str(build(directory, 'current', SOURCES))], capture_output=True, text=True, timeout=120)
+        current = execute(build(directory, 'current', SOURCES), [], timeout=120)
         print(current.stdout + current.stderr, end='')
         assert current.returncode == 0
         for line in old:
